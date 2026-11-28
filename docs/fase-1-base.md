@@ -4,8 +4,10 @@ Primo obiettivo della fase 1 (`fase-0-chiusura.md`, prossimi passi, punto 2):
 `base-files` e `musl` con il layout nuovo, e un "hello world" compilato e
 avviato in una radice senza `/usr`. 28 novembre 2026.
 
-**Stato:** template e patch scritti; prova a mano di musl riuscita; build con
-cbuild ancora da fare.
+**Stato:** `base-files` e `musl` si compilano con cbuild e si installano con
+apk in una radice vuota; un programma compilato con il clang di cbuild gira lì
+dentro. La build di musl è stata fatta senza mimalloc (vedi sotto), quindi il
+pacchetto definitivo è ancora da costruire.
 
 ## Modifiche a cports
 
@@ -42,46 +44,63 @@ resta identica a quella di Chimera.
   di essere copiati, perché una copia divergerebbe a ogni sincronizzazione.
   Solo `profile.path`, che filtra il `PATH`, è scritto da capo: con una sola
   cartella per gli eseguibili la sua logica si riduce a garantire `/bin`.
+- **`cbuild.util.layout`.** I template possono importare solo moduli di
+  `cbuild.util`, quindi il layout è esposto anche lì.
 - **`profile.d` in `/etc`** (proposta H-8 in `decisioni.md`). Si aggiunge alle
   cartelle che cbuild sposta da `/usr/lib` a `/etc`, per lo stesso motivo di
   D-18.
 
-## Prova a mano
+## Prova con cbuild
 
-L'ambiente cloud di questo lavoro non raggiunge `repo.chimera-linux.org`,
-quindi `cbuild binary-bootstrap` non è possibile. Per non aspettare, la parte
-che riguarda musl è stata provata con il compilatore della macchina:
+Ambiente: bldroot Chimera standard (`cbuild binary-bootstrap`), x86_64, utente
+non root, `CBUILD_TARGET_PREFIX=/`.
 
-1. musl 1.2.4 (sorgente di Ubuntu; cports usa la 1.2.6) con la patch
-   `default-locpath.patch` di Chimera e la nostra, configurato con
-   `--prefix=/ --syslibdir=/lib --libdir=/lib --includedir=/include`. Le due
-   patch si applicano con `git apply`, come fa cbuild.
-2. Un programma e una libreria condivisa di prova, compilati contro quella
-   musl, con interprete `/lib/ld-musl-x86_64.so.1`.
-3. Una radice che contiene solo `/bin/saluto` e `/lib` (loader, `libc.so`,
-   `libsaluto.so`), avviata con `chroot`.
+1. **`base-files`**: si compila. Senza `CBUILD_TARGET_PREFIX` l'elenco dei
+   file è identico a quello del template di Chimera (58 voci).
+2. **`musl` 1.2.6**: si compila e la nostra patch si applica dopo quelle di
+   Chimera. Il sorgente di mimalloc sta su GitHub, e il proxy di questo
+   ambiente blocca i download dai repository fuori dal progetto. Per la prova
+   il template è stato modificato solo in locale: allocatore `mallocng` di
+   musl invece di mimalloc, e messe da parte le due patch di Chimera che
+   toccano mimalloc. Il layout non dipende dall'allocatore.
+3. **Installazione**: `apk --root <radice> --initdb add base-files musl
+   musl-devel` dal repository locale. La radice contiene solo `bin boot dev etc
+   home include lib mnt proc root run share sys tmp var`, senza symlink nella
+   radice. In `/etc`, `/share`, `/bin` e nella `libc.so` non c'è nessun
+   percorso vietato, a parte `profile.path`, che li nomina per toglierli dal
+   `PATH`.
+4. **Hello world**: un programma e una libreria condivisa compilati con il
+   clang 23 di cbuild (`--sysroot=<radice>`), eseguiti con `chroot`:
 
-Risultato:
+   ```
+   ciao da Nonux
+   _CS_PATH=/bin _PATH_DEFPATH=/bin
+   libsaluto.so trovata in /lib
+   ```
 
-```
-ciao da Nonux
-_CS_PATH=/bin _PATH_DEFPATH=/bin
-libsaluto.so trovata in /lib
-```
+   `ldd` risolve `libsaluto.so` e `libc.so` in `/lib`, `getconf PATH` dà
+   `/bin`.
 
-Il loader trova la libreria in `/lib` senza `/etc/ld-musl-x86_64.path` e senza
-`/usr`. Nella `libc.so` patchata non restano stringhe con `/usr`, `/sbin`,
-`/var/run`, `/var/tmp` o `/var/lock`; senza la patch ce ne sono cinque.
+### Cosa è emerso
+
+- **clang cerca gli header solo in `<sysroot>/usr/include`.** Con la radice
+  Nonux non trova nemmeno `stdc-predef.h`; per la prova si è passato
+  `-isystem <radice>/include`. Conferma il punto della nota tecnica (§5): il
+  template di LLVM va configurato con `-DC_INCLUDE_DIRS=/include`.
+- **clang di Chimera aggiunge sempre `-latomic`** (patch 0019 di Chimera,
+  con `--as-needed`). Nella radice di prova non c'era, ed è bastato un
+  archivio vuoto; nel sistema vero arriva con `libatomic-chimera`.
+- **cbuild scarica i sorgenti con i certificati del bldroot**, non con quelli
+  della macchina. Dietro un proxy che ispeziona il traffico (come l'ambiente
+  cloud) i download falliscono anche dai server consentiti: va previsto se si
+  automatizzano le build in CI.
 
 ## Cosa resta
 
-1. **Build con cbuild** di `base-files` e `musl` con
-   `CBUILD_TARGET_PREFIX=/`, sulla macchina personale o in un ambiente cloud
-   che raggiunga `repo.chimera-linux.org`, `git.musl-libc.org`,
-   `github.com` (mimalloc) e `salsa.debian.org` (file di netbase).
-   Lì si verifica anche che la patch si applichi alla 1.2.6.
-2. **Installazione con apk** dei due pacchetti in una radice vuota, e lo stesso
-   "hello world" compilato con il clang di cbuild.
+1. **musl con mimalloc**, cioè il pacchetto vero, sulla macchina personale o
+   con i sorgenti di mimalloc messi a mano in `sources/musl-1.2.6/`.
+2. **clang che cerca in `/include`**: modifica al template di `llvm23`. È il
+   pezzo successivo della fase 1, insieme alla decisione H-7.
 3. **Lint di `base-files`.** cbuild non controlla questo pacchetto; serve un
    controllo che confronti la sua radice con `hier.toml`. È il primo pezzo di
    `tools/path-audit/`.
