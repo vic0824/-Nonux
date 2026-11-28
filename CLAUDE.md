@@ -34,6 +34,8 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `tools/usr-inventory/` — inventory of the references to `/usr` in cports.
 - `tools/tests/` — tests of the specification.
 - `image/check-host.sh` — checks the requirements of the development machine.
+- `image/verifica-musl.sh` — checks musl and base-files after the build
+  (guide for Vic's laptop with WSL2: `docs/build-wsl2.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 
 The directories foreseen by the plan and not yet created
