@@ -1,84 +1,84 @@
-# Fase 0 — Chiusura
+# Phase 0 — Closure
 
-26 novembre 2026.
+26 November 2026.
 
-**Esito: go su Chimera** (decisione D-10, rischio R-2 del piano).
+**Outcome: go on Chimera** (decision D-10, risk R-2 of the plan).
 
-## Criteri di accettazione
+## Acceptance criteria
 
-| Criterio | Stato | Dove |
+| Criterion | Status | Where |
 |----------|-------|------|
-| D-10, D-11, D-12 registrate con motivazione | Soddisfatto | [`decisioni.md`](decisioni.md) |
-| Noto il punto esatto (file e righe) in cui cports definisce il prefisso | Soddisfatto | [`nota-cports.md`](nota-cports.md) §2, [`nota-cports-cbuild.md`](nota-cports-cbuild.md) |
+| D-10, D-11, D-12 recorded with rationale | Met | [`decisioni.md`](decisioni.md) |
+| The exact place (file and lines) where cports defines the prefix is known | Met | [`nota-cports.md`](nota-cports.md) §2, [`nota-cports-cbuild.md`](nota-cports-cbuild.md) |
 
-## Deliverable
+## Deliverables
 
-| Deliverable | Stato |
+| Deliverable | Status |
 |-------------|-------|
-| `docs/hier.md`, `hier.toml`, `man/hier.7` | Fatto |
-| Registro delle decisioni | Fatto: 13 voci prese, una rinviata (H-7) |
-| Repository con `CLAUDE.md`, struttura, CI minima | Fatto |
-| Nota tecnica su cports | Fatto |
-| Prova di fattibilità (non prevista dal piano) | Fatta, esito positivo: [`prova-fattibilita.md`](prova-fattibilita.md) |
-| Ambiente di sviluppo sulla macchina personale | **Da fare**: eseguire `image/check-host.sh` |
+| `docs/hier.md`, `hier.toml`, `man/hier.7` | Done |
+| Decision log | Done: 13 entries taken, one deferred (H-7) |
+| Repository with `CLAUDE.md`, structure, minimal CI | Done |
+| Technical note on cports | Done |
+| Feasibility test (not foreseen by the plan) | Done, positive outcome: [`prova-fattibilita.md`](prova-fattibilita.md) |
+| Development environment on the personal machine | **To do**: run `image/check-host.sh` |
 
-## Perché go
+## Why go
 
-- Il prefisso `/usr` in cbuild è concentrato in 268 righe; dopo la prima
-  modifica ne restano 258 e tre pacchetti si compilano con il layout nuovo.
-- I template non vanno riscritti: cbuild traduce i percorsi relativi al
-  destdir.
-- apk e il driver di clang richiedono molto meno del previsto.
-- Il conflitto con `dinit-chimera` è risolto fuori da Chimera, con un pacchetto
-  di servizi nostro (D-18b).
+- The `/usr` prefix in cbuild is concentrated in 268 lines; after the first
+  change 258 remain and three packages build with the new layout.
+- The templates do not need rewriting: cbuild translates the paths relative
+  to the destdir.
+- apk and the clang driver require much less than expected.
+- The conflict with `dinit-chimera` is solved outside Chimera, with our own
+  services package (D-18b).
 
-## Cosa resta aperto
+## What remains open
 
-- **H-7**: LLVM in versione unica, da decidere in fase 1.
-- **Verifiche rinviate**: apk-tools e driver di clang sulle versioni esatte
-  impacchettate; eliminazione dello script `init`; elenco degli script di
-  avvio che restano come eccezioni.
-- **Transizione a stadi dell'ambiente di build** (nota tecnica, §7): è il
-  rischio principale della fase 1 e non è stato provato.
-- **Limiti dell'ambiente cloud**: niente KVM e download dei sorgenti da GitHub
-  bloccato. Le build complete e ogni prova di avvio vanno fatte sulla macchina
-  personale.
+- **H-7**: single-version LLVM, to be decided in phase 1.
+- **Deferred checks**: apk-tools and the clang driver on the exact packaged
+  versions; removal of the `init` script; list of the boot scripts that
+  remain as exceptions.
+- **Staged transition of the build environment** (technical note, §7): it is
+  the main risk of phase 1 and has not been tested.
+- **Limits of the cloud environment**: no KVM, and downloading sources from
+  GitHub is blocked. Full builds and every boot test must be done on the
+  personal machine.
 
-## Cosa cambia nelle fasi successive
+## What changes in the later phases
 
-Rispetto al piano originale, per effetto delle decisioni prese:
+Compared with the original plan, as a result of the decisions taken:
 
-| Fase | Cambiamento |
+| Phase | Change |
 |------|-------------|
-| 1 — Toolchain | Si aggiunge la transizione a stadi dell'ambiente di build. Si decide H-7. Il lavoro su cbuild è già avviato. |
-| 2 — Sistema minimo | Niente initramfs (D-22): configurazione del kernel nostra, con i driver di archiviazione comuni ed ext4 inclusi; supporto initrd lasciato attivo; la scelta sul microcodice è rinviata a D-16. Si scrivono qui i servizi di avvio nostri (D-18b), con LVM e RAID (D-20). |
-| 3 — Audit dei percorsi | I percorsi letterali nei template non vanno corretti. L'audit deve distinguere tre casi emersi dalla prova: `/usr` funzionale nei sorgenti, residui dell'ambiente di build nei simboli di debug, citazioni in documentazione e commenti. Va aggiunta la normalizzazione di `//` nei file `.pc` e CMake. |
-| 4 — Stack di amministrazione | Più piccola: i servizi di avvio sono già fatti. Restano rete, firewall, log, scheduler, dispositivi, generazione della UKI senza initramfs. |
-| 5 — Convenzioni di configurazione | Si aggiungono due regole: cosa fare dei file `.apk-new` e come si disabilita un servizio abilitato da un pacchetto (D-18). L'elenco dei pacchetti è `/etc/apk/world` sotto git (D-12). |
-| 7 — Uso reale | Il ripristino resta quello del piano: git su `/etc` e UKI precedente (D-21). |
+| 1 — Toolchain | The staged transition of the build environment is added. H-7 is decided. Work on cbuild has already started. |
+| 2 — Minimal system | No initramfs (D-22): our own kernel configuration, with the common storage drivers and ext4 built in; initrd support left enabled; the choice on microcode is deferred to D-16. Our own boot services are written here (D-18b), with LVM and RAID (D-20). |
+| 3 — Path audit | The literal paths in the templates do not need fixing. The audit must distinguish three cases that came out of the test: functional `/usr` in the sources, build environment leftovers in debug symbols, mentions in documentation and comments. Normalisation of `//` in `.pc` and CMake files must be added. |
+| 4 — Administration stack | Smaller: the boot services are already done. Network, firewall, logs, scheduler, devices, and UKI generation without initramfs remain. |
+| 5 — Configuration conventions | Two rules are added: what to do with `.apk-new` files and how to disable a service enabled by a package (D-18). The package list is `/etc/apk/world` under git (D-12). |
+| 7 — Real use | Recovery stays as in the plan: git on `/etc` and a previous UKI (D-21). |
 
-## Cronoprogramma rivisto
+## Revised schedule
 
-Proposta, in settimane di tempo libero (8–10 ore a settimana). Sono stime
-grossolane quanto quelle originali.
+Proposal, in weeks of spare time (8–10 hours a week). The estimates are as
+rough as the original ones.
 
-| Fase | Piano originale | Rivista | Motivo |
+| Phase | Original plan | Revised | Reason |
 |------|-----------------|---------|--------|
-| 1 — Toolchain | 3–6 | 4–7 | Transizione a stadi |
-| 2 — Sistema minimo | 3–4 | 4–6 | Servizi di avvio, configurazione del kernel nostra |
-| 3 — Audit dei percorsi | 3–5 | 2–4 | Niente correzioni ai template |
-| 4 — Stack di amministrazione | 4–6 | 3–4 | Servizi di avvio già fatti |
-| 5 — Convenzioni di configurazione | 1–2 | 1–2 | — |
-| 7 — Uso reale | 4+ | 4+ | — |
+| 1 — Toolchain | 3–6 | 4–7 | Staged transition |
+| 2 — Minimal system | 3–4 | 4–6 | Boot services, our own kernel configuration |
+| 3 — Path audit | 3–5 | 2–4 | No template fixes |
+| 4 — Administration stack | 4–6 | 3–4 | Boot services already done |
+| 5 — Configuration conventions | 1–2 | 1–2 | — |
+| 7 — Real use | 4+ | 4+ | — |
 
-Il totale fino alla fase 5 resta nello stesso intervallo (14–23 settimane): il
-lavoro si sposta dalle fasi 3 e 4 alle fasi 1 e 2.
+The total up to phase 5 stays in the same range (14–23 weeks): the work moves
+from phases 3 and 4 to phases 1 and 2.
 
-## Prossimi passi
+## Next steps
 
-1. Sulla macchina personale: `image/check-host.sh`, poi
-   `./cbuild binary-bootstrap` e una build di prova (`prova-fattibilita.md`).
-2. Fase 1, primo obiettivo: `base-files` e `musl` con il layout nuovo, e un
-   "hello world" compilato e avviato in una radice senza `/usr`.
-3. In parallelo: prima bozza dei servizi di avvio in `services/`, provata su
-   una Chimera normale.
+1. On the personal machine: `image/check-host.sh`, then
+   `./cbuild binary-bootstrap` and a test build (`prova-fattibilita.md`).
+2. Phase 1, first goal: `base-files` and `musl` with the new layout, and a
+   "hello world" compiled and run in a root without `/usr`.
+3. In parallel: first draft of the boot services in `services/`, tested on a
+   normal Chimera.

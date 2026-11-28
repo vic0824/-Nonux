@@ -1,101 +1,107 @@
-# Build di Nonux su Windows con WSL2
+# Building Nonux on Windows with WSL2
 
-Guida passo per passo, da un Windows senza niente di installato fino alla
-verifica di musl con mimalloc. Scritta per il laptop di sviluppo (Samsung
-Galaxy Book4, x86_64, 16 GB di RAM, SSD da 512 GB), vale per qualsiasi PC
-x86_64 con Windows 11. 28 novembre 2026.
+Step-by-step guide, from a Windows machine with nothing installed up to
+checking musl with mimalloc. Written for the development laptop (Samsung
+Galaxy Book4, x86_64, 16 GB of RAM, 512 GB SSD), it works on any x86_64 PC
+with Windows 11. 28 November 2026.
 
-Servono queste build in locale perché l'ambiente cloud del progetto non può
-scaricare sorgenti da GitHub fuori dai nostri repository: mimalloc (per musl)
-e, nel passo successivo, LLVM.
+These builds are needed locally because the project's cloud environment
+cannot download sources from GitHub outside our repositories: mimalloc (for
+musl) and, in the next step, LLVM.
 
-**Tempo:** circa un'ora la prima volta. Quasi tutto è attesa: installazione di
-WSL, aggiornamenti, download dell'ambiente di build di Chimera (circa 600 MB).
+**Time:** about an hour the first time. Most of it is waiting: installing
+WSL, updates, downloading Chimera's build environment (about 600 MB).
 
-**Come leggere la guida.** I riquadri grigi contengono comandi da copiare e
-incollare. Per incollare, sia in PowerShell sia nel terminale di Debian, premi
-`Ctrl` + `V`; se non funziona, fai clic con il tasto destro nella finestra
-(e, se compare un menu, scegli **Incolla**). Dopo ogni comando aspetta che ricompaia il prompt (la
-riga che finisce con `>` in PowerShell o con `$` in Debian) prima di
-incollare il successivo.
+**How to read the guide.** The grey boxes contain commands to copy and
+paste. To paste, both in PowerShell and in the Debian terminal, press
+`Ctrl` + `V`; if that does not work, right-click in the window (and, if a
+menu appears, choose **Incolla**, i.e. Paste). After each command wait for
+the prompt to come back (the line ending in `>` in PowerShell or in `$` in
+Debian) before pasting the next one.
 
-## Le scelte, in breve
+Windows menu names are given as they appear on an Italian Windows, with the
+English name in brackets where it differs.
 
-- **WSL2 con Debian 13.** Ha già tutto quello che chiede cbuild: Python 3.13
-  (serve 3.12 o più recente), `bubblewrap`, `git`, `openssl`. A differenza di
-  Ubuntu non limita i namespace utente con AppArmor, che sono proprio quello
-  che usano cbuild e `bwrap`. Manca solo apk-tools 3, che si scarica statico
-  da Chimera (passo 9), e `ruff`, che si installa con `pipx` (passo 7).
-- **12 GB di RAM a WSL.** Di default WSL2 ne prende metà, cioè 8 GB. Con 12
-  ne restano 4 a Windows, che bastano se durante le build tieni aperti solo
-  il terminale e il browser. In più 8 GB di swap, utili per LLVM.
-- **Lavorare nella home di Linux,** mai in `C:\` (che in WSL si vede come
-  `/mnt/c`). Lì i file sono molto più lenti e i permessi Unix non funzionano:
-  cbuild fallirebbe.
-- **Spazio libero su `C:`: almeno 60 GB, meglio 100.** Il disco di Linux è un
-  file dentro `C:` che cresce man mano. Per musl bastano pochi GB; LLVM e le
-  fasi successive ne useranno decine. `image/check-host.sh` chiede 100 GB, ma
-  dentro WSL vede la dimensione massima del disco virtuale, non lo spazio
-  vero di `C:`: per questo il controllo si fa da Windows (passo 1).
+## The choices, in short
 
-## Parte 1 — Windows
+- **WSL2 with Debian 13.** It already has everything cbuild asks for: Python
+  3.13 (3.12 or newer is needed), `bubblewrap`, `git`, `openssl`. Unlike
+  Ubuntu, it does not restrict user namespaces with AppArmor, and those are
+  exactly what cbuild and `bwrap` use. Only apk-tools 3 is missing, which is
+  downloaded as a static binary from Chimera (step 9), and `ruff`, which is
+  installed with `pipx` (step 7).
+- **12 GB of RAM for WSL.** By default WSL2 takes half, that is 8 GB. With
+  12, Windows keeps 4, which is enough if during builds you keep only the
+  terminal and the browser open. On top of that, 8 GB of swap, useful for
+  LLVM.
+- **Work in the Linux home,** never in `C:\` (which WSL sees as `/mnt/c`).
+  There files are much slower and Unix permissions do not work: cbuild would
+  fail.
+- **Free space on `C:`: at least 60 GB, better 100.** The Linux disk is a
+  file inside `C:` that grows over time. A few GB are enough for musl; LLVM
+  and the later phases will use tens. `image/check-host.sh` asks for 100 GB,
+  but inside WSL it sees the maximum size of the virtual disk, not the real
+  space on `C:`: that is why the check is done from Windows (step 1).
 
-### 1. Controlla spazio e virtualizzazione
+## Part 1 — Windows
 
-**Spazio.** Apri Esplora file (icona della cartella gialla nella barra in
-basso, oppure tasti `Windows` + `E`). Clicca **Questo PC** nella colonna a
-sinistra. Sotto **Disco locale (C:)** è scritto quanti GB sono liberi:
-devono essere almeno 60.
+### 1. Check space and virtualisation
 
-**Virtualizzazione.** Premi `Ctrl` + `Maiusc` + `Esc` per aprire Gestione
-attività. Clicca l'icona **Prestazioni** nella colonna a sinistra (quella che
-sembra un piccolo grafico), poi **CPU**. In basso a destra deve esserci
-**Virtualizzazione: Abilitato**.
+**Space.** Open File Explorer (the yellow folder icon in the bottom bar, or
+`Windows` + `E`). Click **Questo PC** (This PC) in the left column. Under
+**Disco locale (C:)** (Local Disk (C:)) it shows how many GB are free: there
+must be at least 60.
 
-Se c'è scritto *Disabilitato*, va attivata nel BIOS: riavvia il PC e, appena
-compare il logo Samsung, premi più volte `F2`. Cerca la voce *Intel
-Virtualization Technology* (di solito sotto *Advanced*), mettila su
-*Enabled*, poi `F10` per salvare e uscire. Se non la trovi, fermati e
-scrivimi nel thread.
+**Virtualisation.** Press `Ctrl` + `Maiusc` (Shift) + `Esc` to open Task
+Manager. Click the **Prestazioni** (Performance) icon in the left column (the
+one that looks like a small chart), then **CPU**. At the bottom right it must
+say **Virtualizzazione: Abilitato** (Virtualization: Enabled).
 
-### 2. Installa WSL2 e Debian
+If it says *Disabilitato* (Disabled), it must be turned on in the BIOS:
+restart the PC and, as soon as the Samsung logo appears, press `F2` several
+times. Look for *Intel Virtualization Technology* (usually under
+*Advanced*), set it to *Enabled*, then press `F10` to save and exit. If you
+cannot find it, stop and write to me in the thread.
 
-1. Clicca il pulsante **Start** (il logo di Windows nella barra in basso).
-2. Scrivi `powershell`. Nei risultati compare **Windows PowerShell**: fai clic
-   con il tasto **destro** e scegli **Esegui come amministratore**. Alla
-   domanda "Consentire all'app di apportare modifiche?" rispondi **Sì**.
-3. Nella finestra blu, incolla:
+### 2. Install WSL2 and Debian
+
+1. Click the **Start** button (the Windows logo in the bottom bar).
+2. Type `powershell`. **Windows PowerShell** appears in the results:
+   **right**-click it and choose **Esegui come amministratore** (Run as
+   administrator). To the question "Consentire all'app di apportare
+   modifiche?" (Allow this app to make changes?) answer **Sì** (Yes).
+3. In the blue window, paste:
 
    ```
    wsl --install -d Debian
    ```
 
-4. Quando finisce, se chiede di riavviare, riavvia il PC.
+4. When it finishes, if it asks you to restart, restart the PC.
 
-Se il comando risponde che WSL è già installato, va bene lo stesso: esegui
-`wsl --update` e poi di nuovo `wsl --install -d Debian`.
+If the command says WSL is already installed, that is fine too: run
+`wsl --update` and then `wsl --install -d Debian` again.
 
-### 3. Primo avvio di Debian
+### 3. First start of Debian
 
-Dopo il riavvio si apre da sola una finestra nera con Debian (se non si
-apre: **Start**, scrivi `Debian`, clicca **Debian**). La prima volta chiede:
+After the restart a black window with Debian opens by itself (if it does
+not: **Start**, type `Debian`, click **Debian**). The first time it asks:
 
-- `Enter new UNIX username:` scrivi un nome breve tutto minuscolo, senza
-  spazi, per esempio `vic`, e premi Invio.
-- `New password:` scegli una password e premi Invio. Mentre la scrivi **non
-  compare niente**, nemmeno asterischi: è normale. Poi la ripete
-  (`Retype new password:`).
+- `Enter new UNIX username:` type a short, all-lowercase name with no
+  spaces, for example `vic`, and press Enter.
+- `New password:` choose a password and press Enter. While you type it
+  **nothing appears**, not even asterisks: that is normal. Then it asks
+  again (`Retype new password:`).
 
-Questa password è quella che ti chiederà `sudo` più avanti: segnatela.
+This is the password that `sudo` will ask for later: write it down.
 
-Quando vedi una riga come `vic@NomePC:~$` Debian è pronto. Chiudi questa
-finestra: prima va configurata la memoria.
+When you see a line like `vic@NomePC:~$`, Debian is ready. Close this
+window: the memory must be configured first.
 
-### 4. Assegna 12 GB di RAM a WSL
+### 4. Give WSL 12 GB of RAM
 
-Apri **PowerShell normale**, questa volta senza amministratore: **Start**,
-scrivi `powershell`, clicca **Windows PowerShell**. Incolla tutto il blocco
-insieme:
+Open a **normal PowerShell**, this time without administrator rights:
+**Start**, type `powershell`, click **Windows PowerShell**. Paste the whole
+block at once:
 
 ```
 @"
@@ -106,47 +112,49 @@ swap=8GB
 wsl --shutdown
 ```
 
-Il primo comando crea il file `.wslconfig` nella tua cartella utente, il
-secondo spegne WSL perché alla riaccensione legga il file. Non risponde
-niente: è normale.
+The first command creates the `.wslconfig` file in your user folder, the
+second shuts WSL down so that it reads the file when it starts again. It
+prints nothing: that is normal.
 
-Controlla che Debian sia in WSL **2**:
+Check that Debian runs in WSL **2**:
 
 ```
 wsl -l -v
 ```
 
-Nella riga di Debian la colonna `VERSION` deve valere `2`. Se vale `1`:
+In the Debian row the `VERSION` column must be `2`. If it is `1`:
 `wsl --set-version Debian 2`.
 
-### 5. Evita che il PC vada in sospensione durante le build
+### 5. Keep the PC from sleeping during builds
 
-Le build lunghe (LLVM) si interrompono se il PC va in sospensione. **Start** →
-**Impostazioni** (l'ingranaggio) → **Sistema** → **Alimentazione e batteria**
-→ **Schermo, sospensione e ibernazione** (in alcune versioni **Timeout per
-schermo e sospensione**). Alla voce *Con alimentazione collegata, metti il
-dispositivo in sospensione dopo* scegli **Mai**. Durante le build tieni il PC
-collegato alla corrente.
+Long builds (LLVM) are interrupted if the PC goes to sleep. **Start** →
+**Impostazioni** (Settings, the gear) → **Sistema** (System) →
+**Alimentazione e batteria** (Power & battery) → **Schermo, sospensione e
+ibernazione** (Screen, sleep & hibernate; in some versions **Timeout per
+schermo e sospensione**, Screen and sleep timeouts). For *Con alimentazione
+collegata, metti il dispositivo in sospensione dopo* (When plugged in, put my
+device to sleep after) choose **Mai** (Never). During builds keep the PC
+plugged in.
 
-## Parte 2 — Debian
+## Part 2 — Debian
 
-Da qui in poi tutti i comandi vanno nella finestra di Debian: **Start**,
-scrivi `Debian`, clicca **Debian**.
+From here on, all commands go in the Debian window: **Start**, type
+`Debian`, click **Debian**.
 
-### 6. Controlla la memoria
+### 6. Check the memory
 
 ```
 free -h
 ```
 
-Nella riga `Mem:` la colonna `total` deve essere circa `11Gi` o `12Gi`, nella
-riga `Swap:` circa `8.0Gi`. Se vedi circa `7Gi`, il passo 4 non ha avuto
-effetto: ripetilo e scrivimi se non cambia.
+In the `Mem:` row the `total` column must be about `11Gi` or `12Gi`, in the
+`Swap:` row about `8.0Gi`. If you see about `7Gi`, step 4 had no effect:
+repeat it and write to me if nothing changes.
 
-### 7. Installa gli strumenti
+### 7. Install the tools
 
-Incolla questi tre comandi uno alla volta. Il primo chiede la password del
-passo 3.
+Paste these three commands one at a time. The first asks for the password
+from step 3.
 
 ```
 sudo apt update && sudo apt full-upgrade -y
@@ -160,17 +168,18 @@ sudo apt install -y git bubblewrap openssl python3 python3-pytest pipx curl ca-c
 pipx install ruff && pipx ensurepath
 ```
 
-Poi **chiudi la finestra di Debian e riaprila**, così trova `ruff`. Prova:
+Then **close the Debian window and open it again**, so that it finds
+`ruff`. Try:
 
 ```
 ruff --version
 ```
 
-Deve rispondere con un numero di versione, per esempio `ruff 0.14.0`.
+It must answer with a version number, for example `ruff 0.14.0`.
 
-### 8. Scarica Nonux
+### 8. Download Nonux
 
-Nella home di Linux (la cartella in cui si apre il terminale, `~`):
+In the Linux home (the folder the terminal opens in, `~`):
 
 ```
 cd ~
@@ -178,13 +187,13 @@ git clone --recurse-submodules https://github.com/vic0824/-Nonux.git
 cd ./-Nonux
 ```
 
-Il nome della cartella inizia con un trattino, per questo serve `./` per
-entrarci. `--recurse-submodules` scarica anche `cports`.
+The folder name starts with a dash, which is why `./` is needed to enter
+it. `--recurse-submodules` also downloads `cports`.
 
-### 9. Installa apk statico
+### 9. Install static apk
 
-cbuild ha bisogno di apk-tools 3, che Debian non ha. Si scarica il binario
-statico di Chimera e se ne controlla l'impronta:
+cbuild needs apk-tools 3, which Debian does not have. Download Chimera's
+static binary and check its fingerprint:
 
 ```
 cd ~
@@ -192,8 +201,8 @@ curl -LO https://repo.chimera-linux.org/apk/latest/apk-x86_64.static
 curl -L https://repo.chimera-linux.org/apk/latest/sha256sums.txt | grep x86_64 | sha256sum -c
 ```
 
-L'ultima riga deve dire `apk-x86_64.static: OK`. Se dice `FAILED`, fermati e
-scrivimi. Altrimenti:
+The last line must say `apk-x86_64.static: OK`. If it says `FAILED`, stop and
+write to me. Otherwise:
 
 ```
 sudo install -m 755 apk-x86_64.static /usr/local/bin/apk
@@ -201,32 +210,34 @@ rm apk-x86_64.static
 apk --version
 ```
 
-Deve rispondere `apk-tools 3.` seguito dal resto della versione.
+It must answer `apk-tools 3.` followed by the rest of the version.
 
-### 10. Controlla i requisiti
+### 10. Check the requirements
 
 ```
 cd ~/-Nonux
 image/check-host.sh
 ```
 
-Per ora contano le sezioni **Sistema** e **Compilazione dei pacchetti
-(cbuild)**: tutte le righe devono iniziare con `ok`. Sono normali:
+For now the sections **Sistema** (System) and **Compilazione dei pacchetti
+(cbuild)** (Package builds) are what count: every line must start with
+`ok`. These are normal:
 
-- `avviso memoria: ... (cbuild consiglia 2 GB per thread ...)`: con 12 GB
-  non arriviamo a 2 GB per thread. Per musl non conta; per LLVM si ridurrà il
-  numero di job.
-- `avviso WSL2: ... controllare lo spazio libero su C: da Windows`: l'hai già
-  fatto al passo 1.
-- Le righe `MANCA` delle sezioni **Macchina virtuale** (KVM, QEMU, firmware
-  EFI) e **Documentazione e test**: servono dalla fase 2.
+- `avviso memoria: ... (cbuild consiglia 2 GB per thread ...)`: with 12 GB
+  we do not reach 2 GB per thread. It does not matter for musl; for LLVM the
+  number of jobs will be reduced.
+- `avviso WSL2: ... controllare lo spazio libero su C: da Windows`: you
+  already did that in step 1.
+- The `MANCA` (missing) lines in the sections **Macchina virtuale** (virtual
+  machine: KVM, QEMU, EFI firmware) and **Documentazione e test**
+  (documentation and tests): they are needed from phase 2.
 
-Se una riga di **Compilazione dei pacchetti** dice `MANCA`, copiamela nel
-thread.
+If a line in **Compilazione dei pacchetti** says `MANCA`, copy it to me in
+the thread.
 
-## Parte 3 — Build e verifica di musl
+## Part 3 — Building and checking musl
 
-### 11. Prepara cbuild
+### 11. Prepare cbuild
 
 ```
 cd ~/-Nonux/cports
@@ -234,33 +245,33 @@ cd ~/-Nonux/cports
 ./cbuild binary-bootstrap
 ```
 
-`keygen` crea la chiave con cui cbuild firma i pacchetti; `binary-bootstrap`
-scarica l'ambiente di build di Chimera (qualche minuto). Alla fine deve
-comparire `cbuild: container set up successfully!`.
+`keygen` creates the key cbuild signs packages with; `binary-bootstrap`
+downloads Chimera's build environment (a few minutes). At the end it must
+print `cbuild: container set up successfully!`.
 
-### 12. Costruisci base-files e musl
+### 12. Build base-files and musl
 
 ```
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/base-files
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/musl
 ```
 
-Durante la build di musl cbuild scarica musl e mimalloc. Nell'elenco delle
-patch deve comparire, per ultima, `patching: 0001-percorsi-senza-usr.patch`.
+While building musl, cbuild downloads musl and mimalloc. In the list of
+patches, the last one must be `patching: 0001-percorsi-senza-usr.patch`.
 
-### 13. Verifica
+### 13. Check
 
 ```
 cd ~/-Nonux
 image/verifica-musl.sh
 ```
 
-Lo script installa i pacchetti in una radice vuota (`/tmp/radice-nonux`),
-controlla le cartelle e la libc, compila un piccolo programma con il clang di
-cbuild e lo esegue in quella radice. Chiede la password per i passi con
-`sudo`.
+The script installs the packages into an empty root (`/tmp/radice-nonux`),
+checks the directories and the libc, compiles a small program with cbuild's
+clang and runs it in that root. It asks for the password for the steps that
+use `sudo`.
 
-Risultato atteso:
+Expected result (the script's messages are in Italian):
 
 ```
 == 2. Cartelle nella radice (attese: bin boot dev etc home include lib mnt proc root run share sys tmp var)
@@ -278,42 +289,41 @@ libsaluto.so trovata in /lib
 == Tutto a posto.
 ```
 
-La riga che conta di più è `allocatore: mimalloc`: è quella che nel cloud non
-si è potuta ottenere. Se compare, **scrivimelo nel thread**: il pacchetto
-musl definitivo è fatto e si passa a LLVM.
+The line that matters most is `allocatore: mimalloc`: it is the one that
+could not be obtained in the cloud. If it appears, **tell me in the
+thread**: the final musl package is done and we move on to LLVM.
 
-## Se qualcosa non va
+## If something goes wrong
 
-Copia nel thread l'ultima ventina di righe del comando che è fallito. Per
-copiare testo dal terminale di Debian selezionalo trascinando con il mouse e
-premi `Ctrl` + `C`. Se l'output è troppo lungo, rilancia
-aggiungendo in fondo `2>&1 | tail -40`, per esempio:
+Copy the last twenty or so lines of the failed command into the thread. To
+copy text from the Debian terminal, select it by dragging with the mouse and
+press `Ctrl` + `C`. If the output is too long, run the command again adding
+`2>&1 | tail -40` at the end, for example:
 
 ```
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/musl 2>&1 | tail -40
 ```
 
-Per rifare da capo una sola build: `./cbuild -r packages-nonux clean`, dalla
-cartella `cports`.
+To redo a single build from scratch: `./cbuild -r packages-nonux clean`, from
+the `cports` folder.
 
-Problemi noti di WSL:
+Known WSL problems:
 
-- **`bwrap: No permissions to create new namespace`** oppure **`setting up
-  uid map: Permission denied`**: i namespace utente non sono disponibili.
-  Succede su Ubuntu o se Debian gira in WSL 1 (passo 4, `wsl -l -v`).
-- **La build si ferma con `Killed`**: memoria finita. Controlla il passo 6.
-- **Errori di permessi strani o build lentissime**: probabilmente stai
-  lavorando sotto `/mnt/c`. Il comando `pwd` deve rispondere
-  `/home/<nome>/...`.
+- **`bwrap: No permissions to create new namespace`** or **`setting up
+  uid map: Permission denied`**: user namespaces are not available. This
+  happens on Ubuntu or if Debian runs in WSL 1 (step 4, `wsl -l -v`).
+- **The build stops with `Killed`**: out of memory. Check step 6.
+- **Strange permission errors or very slow builds**: you are probably
+  working under `/mnt/c`. The `pwd` command must answer `/home/<name>/...`.
 
-## Per le prossime volte
+## Next times
 
-Ogni volta che riapri Debian, per aggiornare il repository:
+Each time you reopen Debian, to update the repository:
 
 ```
 cd ~/-Nonux
 git pull --recurse-submodules
 ```
 
-Non serve ripetere i passi 1–11: l'ambiente di build resta in
+There is no need to repeat steps 1–11: the build environment stays in
 `~/-Nonux/cports/bldroot`.

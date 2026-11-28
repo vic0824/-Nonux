@@ -1,107 +1,110 @@
-# Prova di fattibilità — prefisso `/` in cbuild
+# Feasibility test — prefix `/` in cbuild
 
-Fase 0, step 5. 26 novembre 2026.
+Phase 0, step 5. 26 November 2026.
 
-**Esito: positivo.** Con una modifica contenuta a cbuild, tre pacchetti (uno
-autotools, uno Meson, uno CMake) si compilano e producono pacchetti `.apk` senza
-nessun file sotto `usr/`. Senza la nuova opzione cbuild si comporta come prima.
+**Outcome: positive.** With a contained change to cbuild, three packages (one
+autotools, one Meson, one CMake) build and produce `.apk` packages with no
+files under `usr/`. Without the new option cbuild behaves as before.
 
-## Cosa è stato fatto
+## What was done
 
-Modifica sul branch `nonux` del fork di cports, commit `e24d6d6`:
-11 file, 177 righe aggiunte e 40 tolte; 78 delle righe aggiunte sono un modulo nuovo.
+Change on the `nonux` branch of the cports fork, commit `e24d6d6`:
+11 files, 177 lines added and 40 removed; 78 of the added lines are a new
+module.
 
-- **`src/cbuild/core/layout.py`** (nuovo): unico punto in cui è definito il
-  prefisso. Si sceglie con la variabile d'ambiente `CBUILD_TARGET_PREFIX`
-  (`/usr`, predefinito, oppure `/`).
-- **Sistemi di build** (`gnu_configure.py`, `meson.py`, `cmake.py`,
-  `makefile.py`): le cartelle di installazione vengono dal modulo.
-- **Traduzione dei percorsi nel destdir.** Template e hook scrivono
-  `self.destdir / "usr/bin/foo"`. Invece di riscriverli tutti, il destdir è
-  diventato un oggetto che, con il prefisso `/`, toglie da solo il componente
-  `usr/`. La traduzione avviene dentro cbuild, non sul filesystem: non è un
-  symlink di compatibilità e non viola L-3.
-- **Hook adattati**: controllo dei percorsi dei file ELF, lint delle cartelle di
-  primo livello, file di debug (`/lib/debug`), controllo delle licenze.
+- **`src/cbuild/core/layout.py`** (new): the single place where the prefix is
+  defined. It is chosen with the environment variable `CBUILD_TARGET_PREFIX`
+  (`/usr`, the default, or `/`).
+- **Build systems** (`gnu_configure.py`, `meson.py`, `cmake.py`,
+  `makefile.py`): the install directories come from the module.
+- **Path translation in the destdir.** Templates and hooks write
+  `self.destdir / "usr/bin/foo"`. Instead of rewriting them all, the destdir
+  has become an object that, with the prefix `/`, drops the `usr/` component
+  by itself. The translation happens inside cbuild, not on the filesystem: it
+  is not a compatibility symlink and does not violate L-3.
+- **Adapted hooks**: path check of ELF files, lint of the top-level
+  directories, debug files (`/lib/debug`), licence check.
 
-## Risultati
+## Results
 
-Ambiente: bldroot Chimera standard (`cbuild binary-bootstrap`), x86_64.
+Environment: standard Chimera bldroot (`cbuild binary-bootstrap`), x86_64.
 
-| Pacchetto | Sistema di build | Esito | Pacchetti `.apk` prodotti |
+| Package | Build system | Outcome | `.apk` packages produced |
 |-----------|------------------|-------|----------------|
-| `pkgconf` 2.4.3 | autotools | passa | 8 |
-| `serd` 0.32.10 | Meson | passa | 8 |
-| `cmocka` 1.1.8 | CMake | passa | 3 |
+| `pkgconf` 2.4.3 | autotools | passes | 8 |
+| `serd` 0.32.10 | Meson | passes | 8 |
+| `cmocka` 1.1.8 | CMake | passes | 3 |
 
-Verifiche:
+Checks:
 
-- 19 pacchetti `.apk`, 47 file: **nessuno sotto `usr/`**. Cartelle di primo
-  livello: `bin` (4), `include` (8), `lib` (24), `share` (11).
-- Tolto il prefisso, l'elenco dei file è identico a quello della build normale.
-  Unica differenza voluta: i simboli di debug passano da
-  `usr/lib/debug/usr/bin/x` a `lib/debug/bin/x`.
-- Senza `CBUILD_TARGET_PREFIX` gli elenchi dei file sono identici a quelli
-  prodotti da cbuild non modificato.
-- I template dei tre pacchetti **non sono stati toccati**: la suddivisione in
-  sottopacchetti (`-devel`, `-libs`, `-progs`, `-man`, `-doc`) funziona grazie
-  alla traduzione dei percorsi.
+- 19 `.apk` packages, 47 files: **none under `usr/`**. Top-level directories:
+  `bin` (4), `include` (8), `lib` (24), `share` (11).
+- With the prefix removed, the file list is identical to that of the normal
+  build. The only intended difference: debug symbols move from
+  `usr/lib/debug/usr/bin/x` to `lib/debug/bin/x`.
+- Without `CBUILD_TARGET_PREFIX` the file lists are identical to those
+  produced by unmodified cbuild.
+- The templates of the three packages **were not touched**: the split into
+  subpackages (`-devel`, `-libs`, `-progs`, `-man`, `-doc`) works thanks to
+  the path translation.
 
-## Cosa ha insegnato
+## What it taught
 
-1. **La categoria C dell'inventario quasi sparisce.** Le 3390 righe con
-   percorsi letterali `"usr/..."` nei template passano per il destdir e vengono
-   tradotte da cbuild. Non serve un codemod né va rifatto a ogni
-   sincronizzazione: il costo ricorrente previsto da R-8 scende molto. Restano
-   fuori le righe che costruiscono il percorso come stringa
-   (`f"{self.chroot_destdir}/usr/share/man"`), che sono nelle categorie D1 e D2.
-2. **Il caso speciale di CMake è confermato.** Con prefisso `/`,
-   `GNUInstallDirs` antepone `usr/` a tutte le cartelle relative, anche a quelle
-   passate dall'utente: al primo tentativo `cmocka` ha installato in `usr/lib`.
-   Si risolve passando percorsi assoluti (`-DCMAKE_INSTALL_LIBDIR=/lib` ecc.).
-3. **La doppia barra esiste, ma solo nei file generati.** I file `.pc` e i file
-   di configurazione CMake contengono `prefix=/` e quindi
-   `includedir=${prefix}/include`, cioè `//include`. Funziona, ma è brutto e
-   qualche programma potrebbe confrontare i percorsi come stringhe. Si può
-   normalizzare in un hook dopo l'installazione; cbuild ne ha già uno che
-   riscrive i `.pc`.
-4. **`/usr` nei sorgenti: primo caso reale.** `libpkgconf` contiene la stringa
-   `/usr/local/share:/usr/share`, valore predefinito di `XDG_DATA_DIRS` scritto
-   nel codice. I percorsi configurabili invece sono giusti
-   (`/lib/pkgconfig:/share/pkgconfig`, `/include`, `/lib`). È il tipo di
-   problema che `path-audit` dovrà trovare e che richiede una patch al sorgente.
-5. **Falsi positivi per `path-audit`.** Le librerie statiche contengono
-   `/usr/include/...` nelle informazioni di debug, perché sono state compilate
-   in un ambiente che ha ancora `/usr`: sparirà quando anche l'ambiente di build
-   avrà il layout nuovo. Documentazione e commenti (`README.md`, un commento in
-   `cmocka-config.cmake`) citano `/usr` senza conseguenze. L'audit dovrà
-   distinguere i tre casi.
+1. **Category C of the inventory almost disappears.** The 3390 lines with
+   literal `"usr/..."` paths in the templates go through the destdir and are
+   translated by cbuild. No codemod is needed and nothing has to be redone at
+   each sync: the recurring cost foreseen by R-8 drops a lot. The lines that
+   build the path as a string (`f"{self.chroot_destdir}/usr/share/man"`) stay
+   out; they are in categories D1 and D2.
+2. **The CMake special case is confirmed.** With prefix `/`,
+   `GNUInstallDirs` prepends `usr/` to all relative directories, even those
+   passed by the user: on the first attempt `cmocka` installed into
+   `usr/lib`. It is solved by passing absolute paths
+   (`-DCMAKE_INSTALL_LIBDIR=/lib` etc.).
+3. **The double slash exists, but only in generated files.** `.pc` files and
+   CMake configuration files contain `prefix=/` and therefore
+   `includedir=${prefix}/include`, that is `//include`. It works, but it is
+   ugly and some program might compare paths as strings. It can be
+   normalised in a post-install hook; cbuild already has one that rewrites
+   `.pc` files.
+4. **`/usr` in the sources: first real case.** `libpkgconf` contains the
+   string `/usr/local/share:/usr/share`, the default value of
+   `XDG_DATA_DIRS` hard-coded in the source. The configurable paths, on the
+   other hand, are right (`/lib/pkgconfig:/share/pkgconfig`, `/include`,
+   `/lib`). This is the kind of problem that `path-audit` will have to find
+   and that requires a patch to the source.
+5. **False positives for `path-audit`.** Static libraries contain
+   `/usr/include/...` in their debug information, because they were compiled
+   in an environment that still has `/usr`: this will disappear when the
+   build environment also has the new layout. Documentation and comments
+   (`README.md`, a comment in `cmocka-config.cmake`) mention `/usr` with no
+   consequences. The audit will have to distinguish the three cases.
 
-## Limiti
+## Limits
 
-- Tre pacchetti piccoli e senza dipendenze particolari: dimostrano che il
-  meccanismo regge, non che reggerà su `llvm`, `musl` o `util-linux`.
-- Cambia solo il layout dei pacchetti prodotti. L'ambiente di build resta una
-  Chimera normale, quindi i pacchetti non sono ancora installabili insieme:
-  manca `base-files` e manca la transizione a stadi descritta nella nota
-  tecnica (§7).
-- Non sono stati adattati: sysroot per la cross-compilazione, Cargo, waf,
-  wrapper di `pkg-config`, hook delle dipendenze runtime per le librerie, gli
-  helper `install_service`, `install_tmpfiles` e simili (funzionano per
-  traduzione, ma la destinazione dipende dalla decisione D-18).
-- La scelta del layout con una variabile d'ambiente è provvisoria: va spostata
-  nel profilo di build o in `etc/config.ini`.
-- I pacchetti prodotti non sono stati installati né eseguiti.
+- Three small packages without special dependencies: they show that the
+  mechanism holds, not that it will hold on `llvm`, `musl` or `util-linux`.
+- Only the layout of the produced packages changes. The build environment
+  stays a normal Chimera, so the packages are not yet installable together:
+  `base-files` is missing, and so is the staged transition described in the
+  technical note (§7).
+- Not adapted: sysroot for cross-compilation, Cargo, waf, `pkg-config`
+  wrappers, the runtime dependency hooks for libraries, the
+  `install_service`, `install_tmpfiles` and similar helpers (they work
+  through translation, but the destination depends on decision D-18).
+- Choosing the layout with an environment variable is provisional: it must
+  move into the build profile or into `etc/config.ini`.
+- The produced packages were neither installed nor run.
 
-## Come ripetere la prova
+## How to repeat the test
 
 ```
 cd cports
-./cbuild keygen && ./cbuild binary-bootstrap          # una volta sola
+./cbuild keygen && ./cbuild binary-bootstrap          # once only
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/pkgconf
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/serd
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/cmocka
 ```
 
-cbuild va eseguito da un utente normale, non da root, e richiede `bwrap`, un
-`apk` statico di Chimera e `ruff` (o `flake8` e `black`).
+cbuild must be run by a normal user, not by root, and requires `bwrap`, a
+static Chimera `apk` and `ruff` (or `flake8` and `black`).

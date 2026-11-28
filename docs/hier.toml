@@ -1,57 +1,57 @@
-# Layout del filesystem di Nonux, in forma leggibile dagli strumenti.
-# Fonte normativa: docs/hier.md. I due file devono restare allineati
-# (lo verifica tools/tests/test_hier.py).
+# Nonux filesystem layout, in machine-readable form.
+# Normative source: docs/hier.md. The two files must stay in sync
+# (tools/tests/test_hier.py checks this).
 
 version = 1
 
-# Cartelle ammesse nella radice.
+# Directories allowed in the root.
 [[dir]]
 path = "/bin"
-content = "Tutti gli eseguibili destinati al PATH"
+content = "All executables meant for the PATH"
 vars = ["bindir", "sbindir"]
 subdirs = false
 
 [[dir]]
 path = "/lib"
-content = "Librerie condivise e statiche, loader dinamico, moduli kernel, firmware, pkgconfig, eseguibili interni in /lib/<pacchetto>/"
+content = "Shared and static libraries, dynamic loader, kernel modules, firmware, pkgconfig, internal executables in /lib/<package>/"
 vars = ["libdir", "libexecdir"]
 
 [[dir]]
 path = "/include"
-content = "Header C/C++"
+content = "C/C++ headers"
 vars = ["includedir"]
 
 [[dir]]
 path = "/share"
-content = "Dati indipendenti dall'architettura: man, locale, icone, font, dati dei pacchetti"
+content = "Architecture-independent data: man, locale, icons, fonts, package data"
 vars = ["datarootdir", "datadir", "mandir", "infodir", "localedir", "docdir"]
 
 [[dir]]
 path = "/etc"
-content = "Configurazioni (sotto git)"
+content = "Configuration (under git)"
 vars = ["sysconfdir"]
 
 [[dir]]
 path = "/var"
-content = "Dati variabili persistenti: log/, cache/, lib/, spool/"
+content = "Persistent variable data: log/, cache/, lib/, spool/"
 vars = ["localstatedir", "sharedstatedir"]
 
 [[dir]]
 path = "/run"
-content = "Dati runtime (tmpfs)"
+content = "Runtime data (tmpfs)"
 vars = ["runstatedir"]
 
 [[dir]]
 path = "/tmp"
-content = "File temporanei (tmpfs)"
+content = "Temporary files (tmpfs)"
 
 [[dir]]
 path = "/home"
-content = "Home degli utenti (dentro vale XDG)"
+content = "User homes (XDG applies inside)"
 
 [[dir]]
 path = "/root"
-content = "Home di root"
+content = "root's home"
 
 [[dir]]
 path = "/boot"
@@ -59,29 +59,29 @@ content = "Kernel (UKI), ESP"
 
 [[dir]]
 path = "/mnt"
-content = "Unico punto per i mount manuali e automatici"
+content = "Single place for manual and automatic mounts"
 
 [[dir]]
 path = "/dev"
-content = "Filesystem virtuale del kernel"
+content = "Kernel virtual filesystem"
 virtual = true
 
 [[dir]]
 path = "/proc"
-content = "Filesystem virtuale del kernel"
+content = "Kernel virtual filesystem"
 virtual = true
 
 [[dir]]
 path = "/sys"
-content = "Filesystem virtuale del kernel"
+content = "Kernel virtual filesystem"
 virtual = true
 
 [[dir]]
 path = "/src"
-content = "Sorgenti, incluso il kernel"
+content = "Sources, including the kernel"
 optional = true
 
-# Valori delle variabili di installazione per i sistemi di build.
+# Values of the install variables for the build systems.
 [build]
 prefix = "/"
 bindir = "/bin"
@@ -101,8 +101,8 @@ sharedstatedir = "/var/lib"
 runstatedir = "/run"
 pkgconfigdirs = ["/lib/pkgconfig", "/share/pkgconfig"]
 
-# Percorsi vietati: non devono esistere, nemmeno come symlink, e non devono
-# comparire in file installati. `use` indica dove vanno i contenuti.
+# Forbidden paths: they must not exist, not even as symlinks, and must not
+# appear in installed files. `use` says where the contents go.
 [[forbidden]]
 path = "/usr"
 use = "/"
@@ -125,7 +125,7 @@ use = "/lib"
 
 [[forbidden]]
 path = "/libexec"
-use = "/lib/<pacchetto>"
+use = "/lib/<package>"
 
 [[forbidden]]
 path = "/opt"
@@ -137,7 +137,7 @@ use = "/mnt"
 
 [[forbidden]]
 path = "/srv"
-use = "/var/lib/<servizio>"
+use = "/var/lib/<service>"
 
 [[forbidden]]
 path = "/var/run"
