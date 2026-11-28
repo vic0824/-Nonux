@@ -100,7 +100,7 @@ non root, `CBUILD_TARGET_PREFIX=/`.
 1. **musl con mimalloc**, cioè il pacchetto vero, sulla macchina personale o
    con i sorgenti di mimalloc messi a mano in `sources/musl-1.2.6/`.
 2. **clang che cerca in `/include`**: modifica al template di `llvm23`. È il
-   pezzo successivo della fase 1, insieme alla decisione H-7.
+   pezzo successivo della fase 1, con LLVM in una sola versione (H-7).
 3. **Lint di `base-files`.** cbuild non controlla questo pacchetto; serve un
    controllo che confronti la sua radice con `hier.toml`. È il primo pezzo di
    `tools/path-audit/`.

@@ -111,7 +111,7 @@ Punti da verificare in fase 1 (prefisso `/`):
 ## Casi particolari
 
 Casi che la §2 del piano non copriva. Le decisioni, con motivazione, sono in
-[`decisioni.md`](decisioni.md). Resta aperto solo H-7.
+[`decisioni.md`](decisioni.md). Sono tutti chiusi.
 
 | # | Domanda | Decisione |
 |---|---------|----------|
@@ -121,5 +121,5 @@ Casi che la §2 del piano non copriva. Le decisioni, con motivazione, sono in
 | H-4 | Sysroot dei cross-compilatori (`/usr/<tripletta>` in cports) | **Chiuso:** i cross-compilatori non si impacchettano (solo x86_64). |
 | H-5 | Home degli utenti di servizio | **Chiuso:** `/var/lib/<servizio>`. |
 | H-6 | Licenze dei pacchetti | **Chiuso:** `/share/licenses/<pacchetto>`. |
-| H-7 | Installazioni affiancate di più versioni (es. LLVM in `/usr/lib/llvm23`) | **Aperto.** Obiettivo: una sola versione di LLVM, direttamente in `/bin` e `/lib`. Decisione in fase 1; ripiego: `/lib/llvm<N>/`. |
+| H-7 | Installazioni affiancate di più versioni (es. LLVM in `/usr/lib/llvm23`) | **Chiuso:** una sola versione di LLVM, direttamente in `/bin` e `/lib`. Ripiego, solo se il template lo rende necessario: `/lib/llvm<N>/` come eccezione documentata. |
 | H-8 | Frammenti di profilo della shell (Chimera: `/usr/lib/profile.d` e `/etc/profile.d`) | **Chiuso:** solo `/etc/profile.d`, come D-18. |
