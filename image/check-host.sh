@@ -55,6 +55,14 @@ if [ -n "$free_kb" ]; then
 else
     bad "impossibile leggere lo spazio libero in $workdir"
 fi
+case "$(uname -r)" in
+    *[Mm]icrosoft*)
+        note "WSL2: il disco virtuale cresce dentro C:, controllare lo spazio libero su C: da Windows"
+        case "$(realpath "$workdir")" in
+            /mnt/*) bad "WSL2: $workdir è un disco di Windows, lavorare nella home di Linux" ;;
+        esac
+        ;;
+esac
 
 echo "Compilazione dei pacchetti (cbuild)"
 need git "git"
