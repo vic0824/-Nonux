@@ -35,6 +35,8 @@ Se si cambia il layout, vanno aggiornati insieme `hier.md`, `hier.toml` e
 - `tools/usr-inventory/` — inventario dei riferimenti a `/usr` in cports.
 - `tools/tests/` — test della specifica.
 - `image/check-host.sh` — verifica i requisiti della macchina di sviluppo.
+- `image/verifica-musl.sh` — verifica di musl e base-files dopo la build
+  (guida per il laptop di Vic con WSL2: `docs/build-wsl2.md`).
 - `.github/workflows/ci.yml` — CI: lint, test, pagina man, inventario.
 
 Le cartelle previste dal piano e non ancora create (`tools/path-audit/`,
