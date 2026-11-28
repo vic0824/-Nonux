@@ -46,7 +46,7 @@ resta identica a quella di Chimera.
   cartella per gli eseguibili la sua logica si riduce a garantire `/bin`.
 - **`cbuild.util.layout`.** I template possono importare solo moduli di
   `cbuild.util`, quindi il layout è esposto anche lì.
-- **`profile.d` in `/etc`** (proposta H-8 in `decisioni.md`). Si aggiunge alle
+- **`profile.d` in `/etc`** (H-8 in `decisioni.md`). Si aggiunge alle
   cartelle che cbuild sposta da `/usr/lib` a `/etc`, per lo stesso motivo di
   D-18.
 
@@ -100,7 +100,7 @@ non root, `CBUILD_TARGET_PREFIX=/`.
 1. **musl con mimalloc**, cioè il pacchetto vero, sulla macchina personale o
    con i sorgenti di mimalloc messi a mano in `sources/musl-1.2.6/`.
 2. **clang che cerca in `/include`**: modifica al template di `llvm23`. È il
-   pezzo successivo della fase 1, insieme alla decisione H-7.
+   pezzo successivo della fase 1, con LLVM in una sola versione (H-7).
 3. **Lint di `base-files`.** cbuild non controlla questo pacchetto; serve un
    controllo che confronti la sua radice con `hier.toml`. È il primo pezzo di
    `tools/path-audit/`.
