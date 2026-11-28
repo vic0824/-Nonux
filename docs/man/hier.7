@@ -1,144 +1,147 @@
-.Dd November 26, 2026
+.Dd November 28, 2026
 .Dt HIER 7
 .Os Nonux
 .Sh NAME
 .Nm hier
-.Nd layout del filesystem
+.Nd filesystem layout
 .Sh DESCRIPTION
-Nonux usa una sola cartella per ogni tipo di file.
-Non esistono
+Nonux uses a single directory for each type of file.
+There is no
 .Pa /usr ,
 .Pa /sbin ,
 .Pa /usr/local
-né
+or
 .Pa /opt ,
-e non esistono symlink di compatibilità verso quei percorsi.
-Il prefisso di installazione di tutti i pacchetti è
+and there are no compatibility symlinks to those paths.
+The install prefix of every package is
 .Pa / .
 .Pp
-Le cartelle ammesse nella radice sono:
+The directories allowed in the root are:
 .Bl -tag -width "/include"
 .It Pa /bin
-Tutti gli eseguibili destinati al
+All executables meant for the
 .Ev PATH ,
-di sistema e utente.
-Non contiene sottocartelle.
+system and user.
+It has no subdirectories.
 .It Pa /lib
-Librerie condivise e statiche, loader dinamico e file
-.Xr pkg-config 1 .
+Shared and static libraries, the dynamic loader and
+.Xr pkg-config 1
+files.
 .Bl -tag -width "firmware/" -compact
 .It Pa modules/
-Moduli del kernel.
+Kernel modules.
 .It Pa firmware/
-Firmware dei dispositivi.
+Device firmware.
 .It Pa pkgconfig/
-File
+Architecture-dependent
 .Pa .pc
-dipendenti dall'architettura.
-.It Pa <pacchetto>/
-Eseguibili interni di un pacchetto, non destinati al
+files.
+.It Pa <package>/
+Internal executables of a package, not meant for the
 .Ev PATH .
 .El
 .It Pa /include
-Header C e C++.
+C and C++ headers.
 .It Pa /share
-Dati indipendenti dall'architettura.
+Architecture-independent data.
 .Bl -tag -width "firmware/" -compact
 .It Pa man/
-Pagine di manuale.
+Manual pages.
 .It Pa locale/
-Traduzioni.
+Translations.
 .It Pa licenses/
-Licenze dei pacchetti.
+Package licences.
 .It Pa pkgconfig/
-File
+Architecture-independent
 .Pa .pc
-indipendenti dall'architettura.
+files.
 .El
 .It Pa /etc
-Configurazioni, un file o una cartella per servizio.
-La cartella è un repository
-.Xr git 1 .
+Configuration, one file or directory per service.
+The directory is a
+.Xr git 1
+repository.
 .Bl -tag -width "firmware/" -compact
 .It Pa dinit.d/
-Servizi, sia dei pacchetti sia dell'amministratore.
+Services, both from packages and from the administrator.
 .El
 .Pp
-Non esistono cartelle di valori predefiniti in
+There are no directories of default values in
 .Pa /lib :
-anche i file
+the packages'
 .Pa tmpfiles.d ,
 .Pa sysusers.d ,
 .Pa sysctl.d ,
 .Pa modprobe.d ,
 .Pa modules-load.d ,
 .Pa binfmt.d
-e
+and
 .Pa profile.d
-dei pacchetti stanno in
+files also live in
 .Pa /etc .
 .It Pa /var
-Dati variabili persistenti.
+Persistent variable data.
 .Bl -tag -width "firmware/" -compact
 .It Pa log/
-Log, in
-.Pa log/<servizio>/ .
+Logs, in
+.Pa log/<service>/ .
 .It Pa cache/
-Dati rigenerabili.
+Data that can be regenerated.
 .It Pa lib/
-Stato dei servizi.
+Service state.
 .It Pa spool/
-Code di lavoro.
+Work queues.
 .El
 .It Pa /run
-Dati runtime, su tmpfs.
+Runtime data, on tmpfs.
 .It Pa /tmp
-File temporanei, su tmpfs.
-È l'unica cartella temporanea del sistema.
+Temporary files, on tmpfs.
+It is the only temporary directory of the system.
 .It Pa /home
-Home degli utenti.
-Dentro le home vale la specifica XDG.
+User homes.
+Inside the homes the XDG specification applies.
 .It Pa /root
-Home di root.
+root's home.
 .It Pa /boot
-Kernel e partizione di sistema EFI.
-Il sistema non usa un initramfs.
+Kernel and EFI system partition.
+The system does not use an initramfs.
 .It Pa /mnt
-Unico punto per i mount manuali e automatici.
+Single place for manual and automatic mounts.
 .It Pa /dev , /proc , /sys
-Filesystem virtuali del kernel.
+Kernel virtual filesystems.
 .It Pa /src
-Sorgenti, incluso il kernel.
-Opzionale.
+Sources, including the kernel.
+Optional.
 .El
-.Sh PERCORSI VIETATI
-I percorsi seguenti non devono esistere, nemmeno come symlink, e non devono
-comparire nei file installati dai pacchetti:
-.Bl -column "/usr/local" "/var/lib/<servizio>"
-.It Sy Percorso Ta Sy Al suo posto
+.Sh FORBIDDEN PATHS
+The following paths must not exist, not even as symlinks, and must not
+appear in the files installed by packages:
+.Bl -column "/usr/local" "/var/lib/<service>"
+.It Sy Path Ta Sy Instead
 .It Pa /usr Ta Pa /
 .It Pa /usr/local Ta Pa /
 .It Pa /sbin Ta Pa /bin
 .It Pa /lib64 Ta Pa /lib
 .It Pa /lib32 Ta Pa /lib
-.It Pa /libexec Ta Pa /lib/<pacchetto>
+.It Pa /libexec Ta Pa /lib/<package>
 .It Pa /opt Ta Pa /
 .It Pa /media Ta Pa /mnt
-.It Pa /srv Ta Pa /var/lib/<servizio>
+.It Pa /srv Ta Pa /var/lib/<service>
 .It Pa /var/run Ta Pa /run
 .It Pa /var/lock Ta Pa /run/lock
 .It Pa /var/tmp Ta Pa /tmp
 .El
 .Sh COMPATIBILITY
-Il software distribuito in forma binaria per il Filesystem Hierarchy Standard
-non funziona senza modifiche.
-Gli script che iniziano con
+Software distributed in binary form for the Filesystem Hierarchy Standard
+does not work without changes.
+Scripts that start with
 .Ql #!/usr/bin/env
-vanno corretti in
+must be changed to
 .Ql #!/bin/env .
 .Sh SEE ALSO
 .Xr apk 8 ,
 .Xr dinit 8
 .Sh HISTORY
-Il layout deriva da quello di Chimera Linux, da cui rimuove la gerarchia
-.Pa /usr .
+The layout derives from that of Chimera Linux, from which it removes the
+.Pa /usr
+hierarchy.

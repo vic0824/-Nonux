@@ -1,69 +1,69 @@
-# hier — layout del filesystem di Nonux
+# hier — Nonux filesystem layout
 
-Stato: bozza (fase 0, step 1). Questo documento è il riferimento normativo
-per il layout. La stessa specifica esiste in forma leggibile dagli strumenti
-in [`hier.toml`](hier.toml) e come pagina man in [`man/hier.7`](man/hier.7).
+Status: draft (phase 0, step 1). This document is the normative reference
+for the layout. The same specification exists in machine-readable form in
+[`hier.toml`](hier.toml) and as a man page in [`man/hier.7`](man/hier.7).
 
-## Principi
+## Principles
 
-1. Una sola cartella per ogni tipo di file (L-1).
-2. Nessuna gerarchia `/usr` (L-2): il prefisso di installazione è `/`.
-3. Nessun symlink di compatibilità verso i percorsi FHS (L-3).
-4. Tutti gli eseguibili, di sistema e utente, in `/bin` (L-4).
+1. A single directory for each type of file (L-1).
+2. No `/usr` hierarchy (L-2): the install prefix is `/`.
+3. No compatibility symlinks to FHS paths (L-3).
+4. All executables, system and user, in `/bin` (L-4).
 
-## Cartelle ammesse
+## Allowed directories
 
-| Cartella | Contenuto | Note |
+| Directory | Content | Notes |
 |----------|-----------|------|
-| `/bin` | Tutti gli eseguibili destinati al `PATH` | Nessuna sottocartella |
-| `/lib` | Librerie condivise e statiche, loader dinamico, moduli kernel (`/lib/modules`), firmware (`/lib/firmware`), file `pkgconfig` | |
-| `/lib/<pacchetto>/` | Eseguibili interni non destinati al `PATH` (l'equivalente di `libexec`) | Decisione D-6 |
-| `/include` | Header C/C++ | |
-| `/share` | Dati indipendenti dall'architettura: man, locale, icone, font, dati dei pacchetti | |
-| `/etc` | Configurazioni, compresi servizi dinit e default dei pacchetti (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`) e frammenti di profilo della shell (`profile.d`) | Sotto git. Decisioni D-18 e H-8 |
-| `/var` | Dati variabili persistenti: `log/`, `cache/`, `lib/` (stato dei servizi), `spool/` | |
-| `/run` | Dati runtime | tmpfs |
-| `/tmp` | File temporanei | tmpfs |
-| `/home` | Home degli utenti | Dentro le home vale XDG (`~/.local/bin` ecc.) |
-| `/root` | Home di root | |
-| `/boot` | Kernel (UKI), ESP | Nessun initramfs (D-22) |
-| `/mnt` | Unico punto per i mount manuali e automatici | |
-| `/dev` | Filesystem virtuale del kernel | Non modificabile |
-| `/proc` | Filesystem virtuale del kernel | Non modificabile |
-| `/sys` | Filesystem virtuale del kernel | Non modificabile |
-| `/src` | Sorgenti, incluso il kernel | Opzionale |
+| `/bin` | All executables meant for the `PATH` | No subdirectories |
+| `/lib` | Shared and static libraries, dynamic loader, kernel modules (`/lib/modules`), firmware (`/lib/firmware`), `pkgconfig` files | |
+| `/lib/<package>/` | Internal executables not meant for the `PATH` (the equivalent of `libexec`) | Decision D-6 |
+| `/include` | C/C++ headers | |
+| `/share` | Architecture-independent data: man, locale, icons, fonts, package data | |
+| `/etc` | Configuration, including dinit services and package defaults (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`) and shell profile fragments (`profile.d`) | Under git. Decisions D-18 and H-8 |
+| `/var` | Persistent variable data: `log/`, `cache/`, `lib/` (service state), `spool/` | |
+| `/run` | Runtime data | tmpfs |
+| `/tmp` | Temporary files | tmpfs |
+| `/home` | User homes | Inside the homes XDG applies (`~/.local/bin` etc.) |
+| `/root` | root's home | |
+| `/boot` | Kernel (UKI), ESP | No initramfs (D-22) |
+| `/mnt` | Single place for manual and automatic mounts | |
+| `/dev` | Kernel virtual filesystem | Not modifiable |
+| `/proc` | Kernel virtual filesystem | Not modifiable |
+| `/sys` | Kernel virtual filesystem | Not modifiable |
+| `/src` | Sources, including the kernel | Optional |
 
-Qualsiasi altra voce nella radice è un errore.
+Any other entry in the root is an error.
 
-## Percorsi vietati
+## Forbidden paths
 
-Non devono esistere, nemmeno come symlink, e non devono comparire nei file
-installati dai pacchetti (binari, script, file di dati).
+They must not exist, not even as symlinks, and must not appear in the files
+installed by packages (binaries, scripts, data files).
 
-| Percorso | Al suo posto |
+| Path | Instead |
 |----------|--------------|
 | `/usr` | `/` |
 | `/usr/local` | `/` |
 | `/sbin` | `/bin` |
 | `/lib64` | `/lib` |
 | `/lib32` | `/lib` |
-| `/libexec` | `/lib/<pacchetto>` |
+| `/libexec` | `/lib/<package>` |
 | `/opt` | `/` |
 | `/media` | `/mnt` |
-| `/srv` | `/var/lib/<servizio>` |
+| `/srv` | `/var/lib/<service>` |
 | `/var/run` | `/run` |
 | `/var/lock` | `/run/lock` |
 | `/var/tmp` | `/tmp` |
 
-`/var/run` e `/var/lock` non sono nel piano originale: sono i due symlink di
-compatibilità più diffusi e ricadono nella regola L-3. `/var/tmp` è vietata
-perché la cartella temporanea è una sola (punto H-1).
+`/var/run` and `/var/lock` are not in the original plan: they are the two
+most common compatibility symlinks and fall under rule L-3. `/var/tmp` is
+forbidden because there is only one temporary directory (point H-1).
 
-## Variabili dei sistemi di build
+## Build system variables
 
-Valori che il profilo di build deve passare a ogni pacchetto.
+Values that the build profile must pass to every package.
 
-| Variabile | Valore | autotools | Meson | CMake (`GNUInstallDirs`) |
+| Variable | Value | autotools | Meson | CMake (`GNUInstallDirs`) |
 |-----------|--------|-----------|-------|--------------------------|
 | `prefix` | `/` | `--prefix=` | `--prefix=/` | `CMAKE_INSTALL_PREFIX=/` |
 | `bindir` | `/bin` | `--bindir` | `--bindir` | `CMAKE_INSTALL_BINDIR` |
@@ -81,45 +81,45 @@ Valori che il profilo di build deve passare a ogni pacchetto.
 | `sharedstatedir` | `/var/lib` | `--sharedstatedir` | `--sharedstatedir` | `CMAKE_INSTALL_SHAREDSTATEDIR` |
 | `runstatedir` | `/run` | `--runstatedir` | — | `CMAKE_INSTALL_RUNSTATEDIR` |
 
-`pkg-config` cerca in `/lib/pkgconfig` e `/share/pkgconfig`.
+`pkg-config` searches in `/lib/pkgconfig` and `/share/pkgconfig`.
 
-Punti da verificare in fase 1 (prefisso `/`):
+Points to verify in phase 1 (prefix `/`):
 
-- **autotools:** con `--prefix=/` le variabili derivate diventano `//bin`,
-  `//lib`. Si evita passando sempre tutte le cartelle in modo esplicito, come
-  cbuild fa già per quasi tutte.
-- **CMake:** con il prefisso `/`, `GNUInstallDirs` antepone `usr/` a tutte le
-  cartelle relative. Confermato nella prova di fattibilità: vanno passate come
-  percorsi assoluti (`-DCMAKE_INSTALL_LIBDIR=/lib` ecc.).
-- **File generati:** i `.pc` e i file di configurazione CMake contengono
-  `prefix=/` e quindi percorsi come `//include`. Da normalizzare in un hook.
-- **`libexecdir=/lib`:** i pacchetti che installano direttamente in
-  `$libexecdir` invece che in `$libexecdir/<pacchetto>` finiscono in `/lib`.
-  È il comportamento attuale di Chimera (`/usr/lib`); `path-audit` dovrà
-  segnalare gli eseguibili sciolti in `/lib`.
+- **autotools:** with `--prefix=/` the derived variables become `//bin`,
+  `//lib`. This is avoided by always passing every directory explicitly, as
+  cbuild already does for almost all of them.
+- **CMake:** with the prefix `/`, `GNUInstallDirs` prepends `usr/` to all
+  relative directories. Confirmed in the feasibility test: they must be
+  passed as absolute paths (`-DCMAKE_INSTALL_LIBDIR=/lib` etc.).
+- **Generated files:** `.pc` files and CMake configuration files contain
+  `prefix=/` and therefore paths like `//include`. To be normalised in a hook.
+- **`libexecdir=/lib`:** packages that install directly into `$libexecdir`
+  instead of `$libexecdir/<package>` end up in `/lib`. This is Chimera's
+  current behaviour (`/usr/lib`); `path-audit` will have to flag loose
+  executables in `/lib`.
 
-## Percorsi che il kernel si aspetta
+## Paths the kernel expects
 
-| Percorso | Stato |
+| Path | Status |
 |----------|-------|
-| init | Il kernel prova in ordine `/sbin/init`, `/etc/init`, `/bin/init`, `/bin/sh`: `/bin/init` funziona senza parametri. |
-| `/lib/modules` | Già conforme. |
-| `/lib/firmware` | Già conforme. |
-| `/sbin/modprobe`, `/sbin/hotplug` | Percorsi predefiniti di `kernel.modprobe` e dell'helper uevent: da impostare a `/bin/modprobe` con `CONFIG_MODPROBE_PATH` (o sysctl) e da disattivare l'helper uevent. |
-| `/sbin/poweroff`, `/sbin/reboot` | Predefiniti di `kernel.poweroff_cmd`: da impostare via sysctl. |
+| init | The kernel tries, in order, `/sbin/init`, `/etc/init`, `/bin/init`, `/bin/sh`: `/bin/init` works without parameters. |
+| `/lib/modules` | Already compliant. |
+| `/lib/firmware` | Already compliant. |
+| `/sbin/modprobe`, `/sbin/hotplug` | Default paths of `kernel.modprobe` and of the uevent helper: set to `/bin/modprobe` with `CONFIG_MODPROBE_PATH` (or sysctl), and disable the uevent helper. |
+| `/sbin/poweroff`, `/sbin/reboot` | Defaults of `kernel.poweroff_cmd`: set via sysctl. |
 
-## Casi particolari
+## Special cases
 
-Casi che la §2 del piano non copriva. Le decisioni, con motivazione, sono in
-[`decisioni.md`](decisioni.md). Sono tutti chiusi.
+Cases that §2 of the plan did not cover. The decisions, with their rationale,
+are in [`decisioni.md`](decisioni.md). They are all closed.
 
-| # | Domanda | Decisione |
+| # | Question | Decision |
 |---|---------|----------|
-| H-1 | `/var/tmp` (temporanei che sopravvivono al riavvio) | **Chiuso:** vietata; `/tmp` resta l'unica cartella temporanea, in RAM. |
-| H-2 | Servizi dinit forniti dai pacchetti | **Chiuso (D-18):** tutto in `/etc/dinit.d`. |
-| H-3 | Default di `sysctl`, `modprobe`, `tmpfiles`, `sysusers` che Chimera mette in `/usr/lib/*.d` | **Chiuso (D-18):** tutto in `/etc/<cartella>`. |
-| H-4 | Sysroot dei cross-compilatori (`/usr/<tripletta>` in cports) | **Chiuso:** i cross-compilatori non si impacchettano (solo x86_64). |
-| H-5 | Home degli utenti di servizio | **Chiuso:** `/var/lib/<servizio>`. |
-| H-6 | Licenze dei pacchetti | **Chiuso:** `/share/licenses/<pacchetto>`. |
-| H-7 | Installazioni affiancate di più versioni (es. LLVM in `/usr/lib/llvm23`) | **Chiuso:** una sola versione di LLVM, direttamente in `/bin` e `/lib`. Ripiego, solo se il template lo rende necessario: `/lib/llvm<N>/` come eccezione documentata. |
-| H-8 | Frammenti di profilo della shell (Chimera: `/usr/lib/profile.d` e `/etc/profile.d`) | **Chiuso:** solo `/etc/profile.d`, come D-18. |
+| H-1 | `/var/tmp` (temporary files that survive a reboot) | **Closed:** forbidden; `/tmp` stays the only temporary directory, in RAM. |
+| H-2 | dinit services provided by packages | **Closed (D-18):** all in `/etc/dinit.d`. |
+| H-3 | Defaults for `sysctl`, `modprobe`, `tmpfiles`, `sysusers` that Chimera puts in `/usr/lib/*.d` | **Closed (D-18):** all in `/etc/<directory>`. |
+| H-4 | Cross-compiler sysroots (`/usr/<triplet>` in cports) | **Closed:** cross-compilers are not packaged (x86_64 only). |
+| H-5 | Service users' homes | **Closed:** `/var/lib/<service>`. |
+| H-6 | Package licences | **Closed:** `/share/licenses/<package>`. |
+| H-7 | Side-by-side installs of several versions (e.g. LLVM in `/usr/lib/llvm23`) | **Closed:** a single LLVM version, directly in `/bin` and `/lib`. Fallback, only if the template makes it necessary: `/lib/llvm<N>/` as a documented exception. |
+| H-8 | Shell profile fragments (Chimera: `/usr/lib/profile.d` and `/etc/profile.d`) | **Closed:** only `/etc/profile.d`, like D-18. |

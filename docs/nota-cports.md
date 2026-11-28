@@ -1,10 +1,11 @@
-# Nota tecnica — `/usr` in cports
+# Technical note — `/usr` in cports
 
-Fase 0, step 3. Stato: prima versione, 26 novembre 2026.
+Phase 0, step 3. Status: first version, 26 November 2026.
 
-Base analizzata: `chimera-linux/cports`, commit
+Base analysed: `chimera-linux/cports`, commit
 `f4aac13d0426e3118e12bf4c4ff9f820eb8280aa` (26/11/2026).
-I numeri vengono da `tools/usr-inventory/usr_inventory.py` e si rigenerano con:
+The numbers come from `tools/usr-inventory/usr_inventory.py` and are
+regenerated with:
 
 ```
 tools/usr-inventory/usr_inventory.py <cports> \
@@ -13,75 +14,76 @@ tools/usr-inventory/usr_inventory.py <cports> \
     --packages tools/usr-inventory/minimal.txt
 ```
 
-## 1. In sintesi
+## 1. Summary
 
-- Il prefisso `/usr` **non è un parametro** di cports: è scritto in chiaro in
-  ogni build style e negli helper dei template. Non c'è un punto unico da
-  cambiare, ma i punti sono pochi e tutti in cbuild: 268 righe in 38 file.
-- 1143 pacchetti su 3323 citano `usr`. Di questi, 859 (75%) lo fanno con
-  percorsi letterali relativi al destdir (`"usr/bin/foo"`), che si riscrivono
-  in modo meccanico, e 525 hanno solo quel tipo di riferimento.
-- Il sistema minimo (27 pacchetti) ha 394 righe da toccare, 312 delle quali
-  meccaniche.
-- apk-tools non ha `/usr` nel codice: usa già `lib/apk`, `etc/apk`, `var/cache/apk`.
-- Il driver di clang richiede meno del previsto: un'opzione di configurazione
-  e una patch di una riga (§5). Il rischio R-1 scende.
-- Il problema più grosso non è il prefisso ma `dinit-chimera`: script shell di
-  avvio e default in `/usr/lib/*.d`, in conflitto con A-1 e C-3 (§6).
+- The `/usr` prefix **is not a parameter** of cports: it is hard-coded in
+  every build style and in the template helpers. There is no single place to
+  change, but the places are few and all in cbuild: 268 lines in 38 files.
+- 1143 packages out of 3323 mention `usr`. Of these, 859 (75%) do so with
+  literal paths relative to the destdir (`"usr/bin/foo"`), which can be
+  rewritten mechanically, and 525 have only that kind of reference.
+- The minimal system (27 packages) has 394 lines to touch, 312 of which are
+  mechanical.
+- apk-tools has no `/usr` in its code: it already uses `lib/apk`, `etc/apk`,
+  `var/cache/apk`.
+- The clang driver needs less than expected: one configuration option and a
+  one-line patch (§5). Risk R-1 goes down.
+- The biggest problem is not the prefix but `dinit-chimera`: boot shell
+  scripts and defaults in `/usr/lib/*.d`, in conflict with A-1 and C-3 (§6).
 
-**Indicazione per D-10:** i dati sono a favore di Chimera, e la prova di build
-([`prova-fattibilita.md`](prova-fattibilita.md)) è riuscita su tre pacchetti.
+**Indication for D-10:** the data favour Chimera, and the build test
+([`prova-fattibilita.md`](prova-fattibilita.md)) succeeded on three packages.
 
-## 2. Dove è definito il prefisso
+## 2. Where the prefix is defined
 
-Elenco completo, riga per riga: [`nota-cports-cbuild.md`](nota-cports-cbuild.md).
-I punti che contano:
+Full list, line by line: [`nota-cports-cbuild.md`](nota-cports-cbuild.md).
+The places that matter:
 
-| Cosa | File e righe | Contenuto |
+| What | File and lines | Content |
 |------|--------------|-----------|
 | autotools | `src/cbuild/util/gnu_configure.py:84-91` | `--prefix=/usr`, `--sbindir=/usr/bin`, `--bindir`, `--libdir`, `--libexecdir=/usr/lib`, `--mandir`, `--infodir` |
-| libtool | `src/cbuild/util/gnu_configure.py:8` | `lt_cv_sys_lib_dlsearch_path_spec` con `/usr/lib64 /usr/lib32 /usr/lib /lib /usr/local/lib` |
-| Meson | `src/cbuild/util/meson.py:84-92` | `--prefix=/usr` e sette cartelle derivate |
+| libtool | `src/cbuild/util/gnu_configure.py:8` | `lt_cv_sys_lib_dlsearch_path_spec` with `/usr/lib64 /usr/lib32 /usr/lib /lib /usr/local/lib` |
+| Meson | `src/cbuild/util/meson.py:84-92` | `--prefix=/usr` and seven derived directories |
 | Meson, cross file | `src/cbuild/util/meson.py:36` | `llvm-config = '/usr/bin/llvm-config'` |
 | CMake | `src/cbuild/util/cmake.py:103` | `-DCMAKE_INSTALL_PREFIX=/usr` |
-| CMake, strumenti | `src/cbuild/util/cmake.py:83-85` | `CMAKE_AR`, `CMAKE_NM`, `CMAKE_RANLIB` in `/usr/bin` |
+| CMake, tools | `src/cbuild/util/cmake.py:83-85` | `CMAKE_AR`, `CMAKE_NM`, `CMAKE_RANLIB` in `/usr/bin` |
 | Makefile | `src/cbuild/build_style/makefile.py:11,40` | `PREFIX=/usr` |
 | waf | `src/cbuild/build_style/waf.py:12-13` | `--prefix=/usr`, `--libdir=/usr/lib` |
-| Cargo | `src/cbuild/util/cargo.py:39,247,306` | radice di installazione `/usr` |
-| Helper dei template | `src/cbuild/core/template.py:2175-2485` | `install_bin`, `install_lib`, `install_man`, `install_license`, `install_completion`, `install_service`, `install_tmpfiles`, `install_sysusers`, `install_shell`, `uninstall` |
-| Sysroot cross | `src/cbuild/core/profile.py:409` | `/usr/<tripletta>` |
-| Percorsi di LLVM | `src/cbuild/core/profile.py:172,217,241` | `/usr/lib/llvm<N>/...` |
-| `PATH` nel bldroot | `src/cbuild/core/chroot.py:680` | `/usr/bin` |
-| wrapper pkg-config | `src/cbuild/hooks/prepare/000_script_wrapper.py:25-40` | `{sysroot}/usr/lib/pkgconfig`, `/usr/bin/pkg-config` |
-| Lint | `src/cbuild/hooks/pkg/098_lint.py:181-289` | vieta percorsi *sotto* `/usr` e sposta roba da `/etc` a `/usr`: logica da ribaltare |
-| Dipendenze runtime | `src/cbuild/hooks/pkg/001_runtime_deps.py:75` | cerca le librerie in `/usr/lib` |
-| Shebang Python | `src/cbuild/hooks/destdir/100_rewrite_python_shebang.py:7,35` | riscrive verso `/usr/bin/python3` |
-| Symlink FHS | `main/base-files/template.py:62-75` | `/bin → usr/bin`, `/lib → usr/lib`, `/sbin`, `/usr/sbin`, `lib64` |
+| Cargo | `src/cbuild/util/cargo.py:39,247,306` | install root `/usr` |
+| Template helpers | `src/cbuild/core/template.py:2175-2485` | `install_bin`, `install_lib`, `install_man`, `install_license`, `install_completion`, `install_service`, `install_tmpfiles`, `install_sysusers`, `install_shell`, `uninstall` |
+| Cross sysroot | `src/cbuild/core/profile.py:409` | `/usr/<triplet>` |
+| LLVM paths | `src/cbuild/core/profile.py:172,217,241` | `/usr/lib/llvm<N>/...` |
+| `PATH` in the bldroot | `src/cbuild/core/chroot.py:680` | `/usr/bin` |
+| pkg-config wrapper | `src/cbuild/hooks/prepare/000_script_wrapper.py:25-40` | `{sysroot}/usr/lib/pkgconfig`, `/usr/bin/pkg-config` |
+| Lint | `src/cbuild/hooks/pkg/098_lint.py:181-289` | forbids paths *under* `/usr` and moves things from `/etc` to `/usr`: logic to be turned around |
+| Runtime dependencies | `src/cbuild/hooks/pkg/001_runtime_deps.py:75` | looks for libraries in `/usr/lib` |
+| Python shebang | `src/cbuild/hooks/destdir/100_rewrite_python_shebang.py:7,35` | rewrites to `/usr/bin/python3` |
+| FHS symlinks | `main/base-files/template.py:62-75` | `/bin → usr/bin`, `/lib → usr/lib`, `/sbin`, `/usr/sbin`, `lib64` |
 
-## 3. Numeri
+## 3. Numbers
 
-### Riepilogo per categoria
+### Summary by category
 
-| Cat. | Descrizione | Righe | File | Pacchetti |
+| Cat. | Description | Lines | Files | Packages |
 |---|---|---:|---:|---:|
-| A | cbuild: build style, util, hook, profili | 176 | 37 | — |
-| B | cbuild: helper dei template (core/template.py) | 92 | 1 | — |
-| C | template: percorso letterale relativo al destdir | 3390 | 859 | 859 |
-| D1 | template: argomento di configurazione | 613 | 314 | 314 |
-| D2 | template: percorso assoluto in altra logica | 266 | 145 | 145 |
-| E | patch: righe aggiunte con /usr | 351 | 112 | 98 |
-| G | file ausiliari del pacchetto | 663 | 429 | 242 |
+| A | cbuild: build styles, util, hooks, profiles | 176 | 37 | — |
+| B | cbuild: template helpers (core/template.py) | 92 | 1 | — |
+| C | templates: literal path relative to the destdir | 3390 | 859 | 859 |
+| D1 | templates: configuration argument | 613 | 314 | 314 |
+| D2 | templates: absolute path in other logic | 266 | 145 | 145 |
+| E | patches: added lines with /usr | 351 | 112 | 98 |
+| G | auxiliary package files | 663 | 429 | 242 |
 
-### Pacchetti toccati
+### Packages affected
 
-| Repo | Template | Con almeno un riferimento | Solo categoria C |
+| Repo | Templates | With at least one reference | Category C only |
 |---|---:|---:|---:|
 | main | 2384 | 861 | 411 |
 | user | 939 | 282 | 114 |
 
-### Pacchetti del sistema minimo
+### Packages of the minimal system
 
-| Pacchetto | C | D1 | D2 | E | G | Totale |
+| Package | C | D1 | D2 | E | G | Totale |
 |---|---:|---:|---:|---:|---:|---:|
 | main/base-files | 19 | 0 | 0 | 0 | 22 | 41 |
 | main/musl | 18 | 1 | 0 | 1 | 0 | 20 |
@@ -110,11 +112,11 @@ I punti che contano:
 | main/fakeroot | 1 | 0 | 0 | 0 | 0 | 1 |
 | main/kmod | 1 | 0 | 0 | 0 | 7 | 8 |
 | main/turnstile | 3 | 1 | 1 | 0 | 0 | 5 |
-| **Totale** | 312 | 24 | 11 | 4 | 43 | 394 |
+| **Total** | 312 | 24 | 11 | 4 | 43 | 394 |
 
-### I 20 pacchetti con più riferimenti
+### The 20 packages with the most references
 
-| Pacchetto | Righe |
+| Package | Lines |
 |---|---:|
 | main/util-linux | 146 |
 | main/samba | 116 |
@@ -137,145 +139,151 @@ I punti che contano:
 | main/git | 32 |
 | main/systemd-boot | 32 |
 
-Come leggere le categorie:
+How to read the categories:
 
-- **A, B** si correggono una volta sola, in cbuild.
-- **C** non richiede modifiche ai template: nella prova di fattibilità cbuild
-  traduce da solo i percorsi `"usr/..."` relativi al destdir. Niente codemod e
-  niente costo ricorrente a ogni sincronizzazione (R-8).
-- **D1** è quasi sempre meccanica (`--libdir=/usr/lib`), ma va letta: alcuni
-  argomenti indicano dove *cercare* una dipendenza, non dove installare.
-- **D2, E, G** vanno guardate una per una.
+- **A, B** are fixed once, in cbuild.
+- **C** needs no changes to the templates: in the feasibility test cbuild
+  translates the `"usr/..."` paths relative to the destdir by itself. No
+  codemod and no recurring cost at each sync (R-8).
+- **D1** is almost always mechanical (`--libdir=/usr/lib`), but it must be
+  read: some arguments say where to *look for* a dependency, not where to
+  install.
+- **D2, E, G** must be looked at one by one.
 
-Limite dell'inventario: conta ciò che è scritto in cports, non ciò che è
-scritto nei sorgenti dei programmi. Quel costo si misura solo compilando
-(step 5) e con `path-audit` (fase 3).
+Limit of the inventory: it counts what is written in cports, not what is
+written in the programs' sources. That cost can only be measured by building
+(step 5) and with `path-audit` (phase 3).
 
 ## 4. apk-tools
 
-Percorsi fissi nel codice (letti dal mirror GitHub, versione 3.0.8; cports
-impacchetta la 3.0.11, da ricontrollare sul tarball esatto):
+Fixed paths in the code (read from the GitHub mirror, version 3.0.8; cports
+packages 3.0.11, to be re-checked on the exact tarball):
 
-| Percorso | Uso |
+| Path | Use |
 |----------|-----|
-| `lib/apk/db/` | Database dei pacchetti installati, lock |
-| `lib/apk/exec/` | Script dei pacchetti |
+| `lib/apk/db/` | Database of installed packages, lock |
+| `lib/apk/exec/` | Package scripts |
 | `etc/apk/` | `world`, `repositories`, `keys`, `arch`, `config`, `protected_paths.d` |
-| `lib/apk/{keys,repositories.d,commit_hooks.d,config}` | Default forniti dalla distro, con override in `etc/apk/` |
+| `lib/apk/{keys,repositories.d,commit_hooks.d,config}` | Defaults provided by the distro, with overrides in `etc/apk/` |
 | `var/cache/apk` | Cache |
 | `var/log/apk.log` | Log |
-| `/usr/sbin/uvol` | Solo con i volumi uvol (OpenWrt): non ci riguarda |
+| `/usr/sbin/uvol` | Only with uvol volumes (OpenWrt): does not concern us |
 
-Tutti compatibili con il layout. Due osservazioni:
+All compatible with the layout. Two observations:
 
-- `var/log/apk.log` è un file sciolto, contro A-6 (`/var/log/<servizio>/`):
-  piccola patch o eccezione documentata.
-- apk ha anch'esso la coppia "default in `lib/apk`, override in `etc/apk`":
-  per C-3 basta non installare nulla in `lib/apk/{keys,repositories.d}`.
-  `lib/apk/db` è stato, non configurazione: andrebbe in `/var/lib/apk`, ma
-  spostarlo richiede una patch invasiva. Proposta: lasciarlo dov'è.
+- `var/log/apk.log` is a loose file, against A-6 (`/var/log/<service>/`): a
+  small patch or a documented exception.
+- apk too has the "defaults in `lib/apk`, overrides in `etc/apk`" pair: for
+  C-3 it is enough not to install anything in `lib/apk/{keys,repositories.d}`.
+  `lib/apk/db` is state, not configuration: it would belong in
+  `/var/lib/apk`, but moving it requires an invasive patch. Proposal: leave
+  it where it is.
 
-Il template di Chimera installa `usr/lib/apk/config` e `base-files` crea
-`usr/lib/apk/exec`: diventano `lib/apk/...`, che è dove apk li cerca già.
+Chimera's template installs `usr/lib/apk/config` and `base-files` creates
+`usr/lib/apk/exec`: they become `lib/apk/...`, which is where apk already
+looks for them.
 
-**Indicazione per D-12:** apk, nessun ostacolo.
+**Indication for D-12:** apk, no obstacles.
 
-## 5. Toolchain: clang e musl
+## 5. Toolchain: clang and musl
 
-Driver di clang (`clang/lib/Driver/ToolChains/Linux.cpp`, ramo `main` di LLVM;
-da ricontrollare sulla 23.1.6 impacchettata da cports):
+clang driver (`clang/lib/Driver/ToolChains/Linux.cpp`, LLVM `main` branch; to
+be re-checked on 23.1.6 as packaged by cports):
 
-| Punto | Comportamento | Cosa serve |
+| Point | Behaviour | What is needed |
 |-------|---------------|------------|
-| Header C | Aggiunge `/include` e poi `/usr/include`. Se però LLVM è configurato con `-DC_INCLUDE_DIRS=...`, usa solo quell'elenco e salta entrambi. | `-DC_INCLUDE_DIRS=/include` nel template: nessuna patch |
-| `/usr/local/include` | Aggiunto sempre, prima del resto | Patch di una riga |
-| Librerie | `/lib` e `/usr/lib` aggiunti solo se esistono (`addPathIfExists`) | Niente: senza `/usr` spariscono da soli |
-| Loader musl | `/lib/ld-musl-<arch>.so.1` | Già conforme |
-| Header di libc++ | Cercati relativamente alla cartella del compilatore | Dipende da dove si installa LLVM (sotto) |
-| Multiarch | Già disattivato su musl dalla patch 0013 di Chimera | Niente |
+| C headers | Adds `/include` and then `/usr/include`. If, however, LLVM is configured with `-DC_INCLUDE_DIRS=...`, it uses only that list and skips both. | `-DC_INCLUDE_DIRS=/include` in the template: no patch |
+| `/usr/local/include` | Always added, before the rest | One-line patch |
+| Libraries | `/lib` and `/usr/lib` added only if they exist (`addPathIfExists`) | Nothing: without `/usr` they disappear by themselves |
+| musl loader | `/lib/ld-musl-<arch>.so.1` | Already compliant |
+| libc++ headers | Searched relative to the compiler's directory | Depends on where LLVM is installed (below) |
+| Multiarch | Already disabled on musl by Chimera's patch 0013 | Nothing |
 
-Chimera installa LLVM in un prefisso proprio, `/usr/lib/llvm23`, e mette in
-`/usr/bin` e `/usr/lib` dei symlink. Il template (`main/llvm23/template.py`)
-ha 39 righe con `usr` e contiene la logica di bootstrap
-(`/usr/lib/llvm-bootstrap`): è il template più delicato del sistema minimo.
-Con il nostro layout diventa `/lib/llvm23/` (punto H-7 di `hier.md`).
+Chimera installs LLVM in its own prefix, `/usr/lib/llvm23`, and puts symlinks
+in `/usr/bin` and `/usr/lib`. The template (`main/llvm23/template.py`) has 39
+lines with `usr` and contains the bootstrap logic
+(`/usr/lib/llvm-bootstrap`): it is the most delicate template of the minimal
+system. With our layout it becomes `/lib/llvm23/` (point H-7 of `hier.md`).
 
-musl: `--prefix=/usr` in `main/musl/template.py:7`, più un symlink
-`lib → usr/lib` creato dentro il destdir (riga 139) per far finire il loader
-in `/usr/lib`. Con `--prefix=/ --syslibdir=/lib` quel trucco non serve più.
+musl: `--prefix=/usr` in `main/musl/template.py:7`, plus a symlink
+`lib → usr/lib` created inside the destdir (line 139) to make the loader end
+up in `/usr/lib`. With `--prefix=/ --syslibdir=/lib` that trick is no longer
+needed.
 
-lld non ha percorsi di ricerca predefiniti: li riceve dal driver.
+lld has no default search paths: it receives them from the driver.
 
-## 6. dinit-chimera: il conflitto vero
+## 6. dinit-chimera: the real conflict
 
-`dinit-chimera` è il pacchetto che porta il sistema dall'avvio del kernel al
-login. Nel suo repository (HEAD) ci sono 55 servizi e **37 script shell** in
-`early/scripts/`, più helper compilati. Inoltre si appoggia a una serie di
-cartelle di default in `/usr/lib`:
+`dinit-chimera` is the package that takes the system from kernel start to
+login. Its repository (HEAD) has 55 services and **37 shell scripts** in
+`early/scripts/`, plus compiled helpers. It also relies on a series of
+default directories in `/usr/lib`:
 
-| Cartella | Usata da | Pacchetti coinvolti |
+| Directory | Used by | Packages involved |
 |----------|----------|---------------------|
-| `/usr/lib/dinit.d` | servizi dei pacchetti | 98 template chiamano `install_service` |
-| `/usr/lib/tmpfiles.d`, `/usr/lib/sysusers.d` | creazione di file e utenti all'avvio | 81 template |
-| `/usr/lib/sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d` | impostazioni del kernel | dinit-chimera e pochi altri |
+| `/usr/lib/dinit.d` | package services | 98 templates call `install_service` |
+| `/usr/lib/tmpfiles.d`, `/usr/lib/sysusers.d` | creating files and users at boot | 81 templates |
+| `/usr/lib/sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d` | kernel settings | dinit-chimera and a few others |
 
-Tutte seguono lo schema "default del pacchetto in `lib`, override
-dell'amministratore in `etc`", cioè la cascata che C-3 vuole evitare, e gli
-script di avvio sono contro A-1.
+They all follow the scheme "package default in `lib`, administrator override
+in `etc`", that is the cascade that C-3 wants to avoid, and the boot scripts
+are against A-1.
 
-Non è un problema di fase 0, ma condiziona la stima della fase 4, che nel piano
-parla di "convertire i servizi" come lavoro meccanico. Le strade:
+It is not a phase 0 problem, but it affects the estimate for phase 4, which
+in the plan speaks of "converting the services" as mechanical work. The
+options:
 
-1. **Tenere dinit-chimera** spostando solo i percorsi (`/lib/dinit.d` ecc.).
-   Costo basso, ma A-1 e C-3 restano violati nel cuore del sistema.
-2. **Tenere gli helper, riscrivere i servizi di avvio** come file dichiarativi
-   che chiamano direttamente i comandi. Costo medio; gli script più lunghi
-   (fsck, root rw, cryptsetup, zram) non si riducono a una riga.
-3. **Riscrivere l'avvio** con un set minimo di servizi propri. Costo alto, ma
-   è l'unica strada pienamente coerente con gli obiettivi.
+1. **Keep dinit-chimera**, moving only the paths (`/lib/dinit.d` etc.). Low
+   cost, but A-1 and C-3 stay violated at the heart of the system.
+2. **Keep the helpers, rewrite the boot services** as declarative files that
+   call the commands directly. Medium cost; the longest scripts (fsck, root
+   rw, cryptsetup, zram) do not shrink to one line.
+3. **Rewrite the boot** with a minimal set of our own services. High cost,
+   but it is the only path fully consistent with the goals.
 
-Decisioni prese dopo aver letto il codice: D-18 e D-18b in
-[`decisioni.md`](decisioni.md). La descrizione qui sopra è superata in due
-punti: gli script sono 36 (circa 790 righe, in gran parte involucri), e la
-strada scelta è un pacchetto di servizi nostro, scritto in fase 2.
+Decisions taken after reading the code: D-18 and D-18b in
+[`decisioni.md`](decisioni.md). The description above is outdated on two
+points: there are 36 scripts (about 790 lines, mostly wrappers), and the
+chosen path is our own services package, written in phase 2.
 
-## 7. Il bldroot: un problema di ordine
+## 7. The bldroot: a problem of ordering
 
-cbuild compila dentro un ambiente fatto con gli stessi pacchetti che produce.
-Finché l'ambiente è una Chimera normale, i percorsi assoluti di cbuild
-(`/usr/bin/pkg-config`, `/usr/lib/llvm23`, il `PATH`) sono corretti; appena i
-pacchetti di base cambiano layout, anche l'ambiente lo cambia. La transizione
-va quindi fatta in tre passaggi, come il bootstrap a stadi che cbuild ha già:
+cbuild builds inside an environment made of the same packages it produces.
+As long as the environment is a normal Chimera, cbuild's absolute paths
+(`/usr/bin/pkg-config`, `/usr/lib/llvm23`, the `PATH`) are correct; as soon
+as the base packages change layout, the environment changes too. The
+transition must therefore be done in three passes, like the staged bootstrap
+cbuild already has:
 
-1. ambiente Chimera standard → pacchetti con il layout nuovo;
-2. ambiente fatto con quei pacchetti → ricompilazione di tutto;
-3. verifica che il risultato del passo 2 sia identico rifacendolo.
+1. standard Chimera environment → packages with the new layout;
+2. environment made of those packages → rebuild of everything;
+3. check that the result of pass 2 is identical when redone.
 
-Per questo cbuild deve poter distinguere il layout dell'ambiente in cui gira da
-quello dei pacchetti che produce, almeno durante il passo 1.
+For this, cbuild must be able to tell the layout of the environment it runs
+in from that of the packages it produces, at least during pass 1.
 
-## 8. Stima dello sforzo
+## 8. Effort estimate
 
-Stime grossolane, in ore di lavoro, da correggere dopo lo step 5.
+Rough estimates, in hours of work, to be corrected after step 5.
 
-| Lavoro | Dimensione | Stima | Rischio |
+| Work | Size | Estimate | Risk |
 |--------|-----------|-------|---------|
-| Rendere parametrico cbuild (A + B) | 268 righe, 38 file | 10–15 h, di cui una prima parte già fatta | Medio: va mantenuto a ogni sync |
-| Doppio layout per la transizione (§7) | profilo + bootstrap | 10–20 h | Alto |
-| Categoria C | 3390 righe, 859 pacchetti | 0 h: tradotta da cbuild (vedi prova di fattibilità) | Basso |
-| Template del sistema minimo (D1, D2, E, G) | 82 righe, 27 pacchetti | 8–12 h | Medio |
-| `llvm23` e `musl` | 59 righe, logica di bootstrap | 15–30 h | Alto (R-1) |
-| `base-files` | 41 righe | 3–5 h | Basso |
-| Servizi di avvio nostri (D-18b) | una ventina di servizi, poche eccezioni in shell | da stimare all'inizio della fase 2; molto meno delle 60+ h ipotizzate all'inizio | Medio |
-| `/usr` nei sorgenti dei programmi | ignoto | da misurare allo step 5 | — |
+| Make cbuild parametric (A + B) | 268 lines, 38 files | 10–15 h, a first part of which already done | Medium: must be maintained at each sync |
+| Dual layout for the transition (§7) | profile + bootstrap | 10–20 h | High |
+| Category C | 3390 lines, 859 packages | 0 h: translated by cbuild (see feasibility test) | Low |
+| Minimal system templates (D1, D2, E, G) | 82 lines, 27 packages | 8–12 h | Medium |
+| `llvm23` and `musl` | 59 lines, bootstrap logic | 15–30 h | High (R-1) |
+| `base-files` | 41 lines | 3–5 h | Low |
+| Our own boot services (D-18b) | about twenty services, few shell exceptions | to be estimated at the start of phase 2; much less than the 60+ h assumed at first | Medium |
+| `/usr` in the programs' sources | unknown | to be measured in step 5 | — |
 
-Fuori dal sistema minimo, i pacchetti più costosi in cports sono `samba` (116
-righe), `cryptsetup-scripts` (91), `gcc` (61), `initramfs-tools` (57),
+Outside the minimal system, the most expensive packages in cports are `samba`
+(116 lines), `cryptsetup-scripts` (91), `gcc` (61), `initramfs-tools` (57),
 `qt6-qtbase` (53), `lvm2` (51).
 
-## 9. Cosa manca
+## 9. What is missing
 
-- Ricontrollare apk-tools e il driver di clang sulle versioni esatte
-  impacchettate (3.0.11 e 23.1.6).
-- Estendere la prova di build a `base-files`, `musl` e a un pacchetto con
-  servizi dinit, e provare a installare i pacchetti prodotti in una radice vuota.
+- Re-check apk-tools and the clang driver on the exact packaged versions
+  (3.0.11 and 23.1.6).
+- Extend the build test to `base-files`, `musl` and a package with dinit
+  services, and try installing the produced packages into an empty root.

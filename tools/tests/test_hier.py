@@ -1,4 +1,4 @@
-"""Coerenza tra docs/hier.toml, docs/hier.md e docs/man/hier.7."""
+"""Consistency between docs/hier.toml, docs/hier.md and docs/man/hier.7."""
 
 import pathlib
 import re
@@ -14,7 +14,7 @@ FORBIDDEN = {f["path"] for f in SPEC["forbidden"]}
 
 
 def md_table_paths(heading):
-    """Prima colonna della tabella sotto il titolo dato, solo voci di radice."""
+    """First column of the table under the given heading, root entries only."""
     section = MD.split(f"## {heading}", 1)[1].split("\n## ", 1)[0]
     cells = re.findall(r"^\| `(/[^`]*)` \|", section, flags=re.MULTILINE)
     return set(cells)
@@ -55,12 +55,12 @@ def test_build_vars_are_declared_by_a_dir():
 
 
 def test_markdown_allowed_table_matches_toml():
-    paths = {p for p in md_table_paths("Cartelle ammesse") if p.count("/") == 1}
+    paths = {p for p in md_table_paths("Allowed directories") if p.count("/") == 1}
     assert paths == ALLOWED
 
 
 def test_markdown_forbidden_table_matches_toml():
-    assert md_table_paths("Percorsi vietati") == FORBIDDEN
+    assert md_table_paths("Forbidden paths") == FORBIDDEN
 
 
 def test_man_page_mentions_every_path():

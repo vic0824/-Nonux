@@ -1,387 +1,385 @@
-# Registro delle decisioni
+# Decision log
 
-Ogni decisione ha uno stato:
+Each decision has a status:
 
-- **Proposta** — raccomandazione scritta, in attesa di conferma di Vittorio.
-- **Presa** — confermata; si cambia solo con una nuova voce che la sostituisce.
+- **Proposed** — written recommendation, awaiting confirmation by Vittorio.
+- **Taken** — confirmed; it changes only through a new entry that replaces it.
 
-Le decisioni D-1…D-7 sono già prese nel piano di progetto (§3.1) e non sono
-ripetute qui.
+Decisions D-1…D-7 are already taken in the project plan (§3.1) and are not
+repeated here.
 
-| ID | Argomento | Stato |
+| ID | Topic | Status |
 |----|-----------|-------|
-| D-10 | Base: Chimera | presa |
-| D-11 | libc: musl | presa |
-| D-12 | Pacchetti: apk, con l'elenco dei pacchetti in `/etc/apk/world` | presa |
-| D-16 | Avvio: UKI e microcodice | rinviata alla fase 4 |
-| D-18 | Servizi e default dei pacchetti in `/etc` | presa |
-| D-18b | Avvio: servizi nostri in fase 2, shell solo come eccezione documentata | presa |
-| D-19 | Nessuna cifratura del disco | presa |
-| D-20 | LVM e RAID software sì; zram e kdump no | presa |
-| D-21 | ext4, nessuno snapshot | presa |
-| D-22 | Nessun initramfs, radice su partizione semplice | presa |
-| H-1 | `/tmp` in RAM, `/var/tmp` vietata | presa |
-| H-7 | LLVM in versione unica | presa |
-| H-8 | Frammenti di profilo della shell solo in `/etc/profile.d` | presa |
-| H-4 | Cross-compilatori non impacchettati | presa |
-| H-5 | Home dei servizi in `/var/lib/<servizio>` | presa |
-| H-6 | Licenze in `/share/licenses/<pacchetto>` | presa |
+| D-10 | Base: Chimera | taken |
+| D-11 | libc: musl | taken |
+| D-12 | Packages: apk, with the package list in `/etc/apk/world` | taken |
+| D-16 | Boot: UKI and microcode | deferred to phase 4 |
+| D-18 | Services and package defaults in `/etc` | taken |
+| D-18b | Boot: our own services in phase 2, shell only as a documented exception | taken |
+| D-19 | No disk encryption | taken |
+| D-20 | LVM and software RAID yes; zram and kdump no | taken |
+| D-21 | ext4, no snapshots | taken |
+| D-22 | No initramfs, root on a plain partition | taken |
+| H-1 | `/tmp` in RAM, `/var/tmp` forbidden | taken |
+| H-7 | Single-version LLVM | taken |
+| H-8 | Shell profile fragments only in `/etc/profile.d` | taken |
+| H-4 | Cross-compilers not packaged | taken |
+| H-5 | Service homes in `/var/lib/<service>` | taken |
+| H-6 | Licences in `/share/licenses/<package>` | taken |
 
-Dati di riferimento: [`nota-cports.md`](nota-cports.md) e
+Reference data: [`nota-cports.md`](nota-cports.md) and
 [`prova-fattibilita.md`](prova-fattibilita.md).
 
 ---
 
-## D-10 — Base da biforcare: Chimera
+## D-10 — Base to fork: Chimera
 
-**Stato:** presa (Vittorio, 26 novembre 2026).
+**Status:** taken (Vittorio, 26 November 2026).
 
-**Opzioni:** Chimera, Oasis, da zero (stile LFS).
+**Options:** Chimera, Oasis, from scratch (LFS style).
 
-**Decisione:** Chimera, tramite un fork di cports (`vic0824/cports`, branch `nonux`).
+**Decision:** Chimera, through a fork of cports (`vic0824/cports`, branch `nonux`).
 
-**Motivazione**
-- Copre già D-2 (dinit), A-8 (userland BSD), musl e clang.
-- Il prefisso `/usr` è scritto in chiaro ma concentrato: 268 righe in 38 file
-  di cbuild.
-- La prova di fattibilità è riuscita su autotools, Meson e CMake con 177 righe
-  di modifica, senza toccare i template.
-- I percorsi letterali nei template (3390 righe) vengono tradotti da cbuild:
-  il costo ricorrente a ogni sincronizzazione (R-8) è molto più basso del
-  previsto.
-- Oasis ha un layout più vicino al nostro ma un parco software piccolo e un
-  sistema di build che andrebbe imparato da zero; da zero significa riscrivere
-  le ricette di migliaia di pacchetti.
+**Rationale**
+- It already covers D-2 (dinit), A-8 (BSD userland), musl and clang.
+- The `/usr` prefix is hard-coded but concentrated: 268 lines in 38 cbuild
+  files.
+- The feasibility test succeeded on autotools, Meson and CMake with 177 lines
+  of changes, without touching the templates.
+- The literal paths in the templates (3390 lines) are translated by cbuild:
+  the recurring cost at each sync (R-8) is much lower than expected.
+- Oasis has a layout closer to ours but a small software set and a build
+  system that would have to be learned from scratch; from scratch means
+  rewriting the recipes of thousands of packages.
 
-**Conseguenze**
-- Si eredita `dinit-chimera`, che è in conflitto con A-1 e C-3 (vedi D-18).
-- Va mantenuto un fork e sincronizzato periodicamente con upstream.
+**Consequences**
+- We inherit `dinit-chimera`, which conflicts with A-1 and C-3 (see D-18).
+- A fork must be maintained and periodically synced with upstream.
 
-**Quando rivederla:** se in fase 1 `llvm` o `musl` richiedono patch che non
-reggono a un aggiornamento di versione, oppure se la transizione a stadi
-dell'ambiente di build (nota tecnica, §7) non si chiude.
+**When to revisit it:** if in phase 1 `llvm` or `musl` need patches that do
+not survive a version update, or if the staged transition of the build
+environment (technical note, §7) cannot be closed.
 
 ---
 
 ## D-11 — libc: musl
 
-**Stato:** presa (Vittorio, 26 novembre 2026).
+**Status:** taken (Vittorio, 26 November 2026).
 
-**Opzioni:** musl, glibc.
+**Options:** musl, glibc.
 
-**Decisione:** musl.
+**Decision:** musl.
 
-**Motivazione**
-- È la libc di Chimera: cambiarla significherebbe rinunciare alla base.
-- Il loader è già in `/lib/ld-musl-x86_64.so.1`, e il driver di clang lo cerca
-  lì: nessuna patch.
-- Si configura con `--prefix=/ --syslibdir=/lib`; il template di Chimera oggi
-  usa un symlink temporaneo nel destdir che con il nostro layout non serve più.
-- glibc ha `/usr` e `/lib64` in molti più punti (ldconfig, locale, gconv, nss).
+**Rationale**
+- It is Chimera's libc: changing it would mean giving up the base.
+- The loader is already in `/lib/ld-musl-x86_64.so.1`, and the clang driver
+  looks for it there: no patch.
+- It is configured with `--prefix=/ --syslibdir=/lib`; Chimera's template
+  currently uses a temporary symlink in the destdir that our layout no longer
+  needs.
+- glibc has `/usr` and `/lib64` in many more places (ldconfig, locale, gconv,
+  nss).
 
-**Conseguenze:** resta il non-obiettivo già dichiarato sui binari precompilati
-per glibc.
+**Consequences:** the non-goal already stated about precompiled binaries for
+glibc remains.
 
-**Quando rivederla:** non prevista.
-
----
-
-## D-12 — Gestore pacchetti: apk
-
-**Stato:** presa (Vittorio, 26 novembre 2026).
-
-**Opzioni:** apk (apk-tools 3), soluzione dichiarativa in stile Oasis.
-
-**Decisione:** apk, usato in modo dichiarativo: l'elenco dei pacchetti
-richiesti è il file `/etc/apk/world`, che sta sotto git con il resto di
-`/etc`. Installare o rimuovere un pacchetto equivale a modificare quel file e
-far riallineare il sistema.
-
-**Motivazione**
-- Nel codice non ha `/usr`: usa `lib/apk`, `etc/apk`, `var/cache/apk`.
-- È integrato in cbuild; cambiarlo insieme al layout moltiplica i rischi.
-- Tratta i file sotto `/etc` come configurazione e non sovrascrive quelli
-  modificati: serve per D-18.
-
-**Conseguenze**
-- `lib/apk/db` è stato del sistema dentro `/lib`: lo si lascia dov'è, come
-  eccezione documentata in `hier.md`, invece di mantenere una patch invasiva.
-- `var/log/apk.log` è un file sciolto contro A-6: piccola patch per spostarlo
-  in `var/log/apk/`, da fare in fase 4.
-- Non si installa nulla in `lib/apk/keys` e `lib/apk/repositories.d`: chiavi e
-  repository stanno solo in `/etc/apk` (C-3).
-
-**Da ricontrollare:** l'analisi è sulla versione 3.0.8; cports impacchetta la
-3.0.11.
+**When to revisit it:** not foreseen.
 
 ---
 
-## D-16 — Avvio: UKI e microcodice
+## D-12 — Package manager: apk
 
-**Stato:** rinviata alla fase 4, quando si scrive la generazione della UKI.
+**Status:** taken (Vittorio, 26 November 2026).
 
-**Già fissato da D-22:** la UKI contiene il kernel e la riga di comando, con la
-radice indicata per `PARTUUID`. Non contiene un initramfs.
+**Options:** apk (apk-tools 3), a declarative Oasis-style solution.
 
-**Da decidere: come si carica il microcodice della CPU.**
-- (a) Un archivio separato che contiene solo il file del microcodice, senza
-  script né programmi, che il kernel riceve come initrd e che la UKI include.
-  Un aggiornamento del microcodice non richiede di ricompilare il kernel.
-- (b) Il microcodice incluso nel kernel, da ricompilare a ogni aggiornamento.
-- (c) Non caricarlo e affidarsi al firmware della scheda madre.
+**Decision:** apk, used declaratively: the list of required packages is the
+file `/etc/apk/world`, which is under git with the rest of `/etc`. Installing
+or removing a package means editing that file and having the system realign.
 
-La preferita è (a). Dipende da come si avvia il kernel e si può verificare solo
-su hardware reale, perché in macchina virtuale il microcodice non si carica.
-Per non chiudere questa strada, il kernel di fase 2 tiene attivo
-`CONFIG_BLK_DEV_INITRD` (D-22).
+**Rationale**
+- Its code has no `/usr`: it uses `lib/apk`, `etc/apk`, `var/cache/apk`.
+- It is integrated into cbuild; changing it together with the layout
+  multiplies the risks.
+- It treats files under `/etc` as configuration and does not overwrite
+  modified ones: this is needed for D-18.
+
+**Consequences**
+- `lib/apk/db` is system state inside `/lib`: it is left where it is, as a
+  documented exception in `hier.md`, rather than maintaining an invasive patch.
+- `var/log/apk.log` is a loose file against A-6: a small patch to move it to
+  `var/log/apk/`, to be done in phase 4.
+- Nothing is installed in `lib/apk/keys` and `lib/apk/repositories.d`: keys
+  and repositories live only in `/etc/apk` (C-3).
+
+**To re-check:** the analysis is on version 3.0.8; cports packages 3.0.11.
 
 ---
 
-## D-18 — Servizi e default dei pacchetti: tutto in `/etc`
+## D-16 — Boot: UKI and microcode
 
-**Stato:** presa (confermata da Vittorio il 26 novembre 2026). Chiude i punti
-H-2 e H-3.
+**Status:** deferred to phase 4, when UKI generation is written.
 
-**Problema.** Chimera installa i file forniti dai pacchetti in `/usr/lib/*.d`
+**Already settled by D-22:** the UKI contains the kernel and the command line,
+with the root given by `PARTUUID`. It does not contain an initramfs.
+
+**To decide: how the CPU microcode is loaded.**
+- (a) A separate archive that contains only the microcode file, with no
+  scripts or programs, which the kernel receives as an initrd and which the
+  UKI includes. A microcode update does not require rebuilding the kernel.
+- (b) Microcode built into the kernel, rebuilt at each update.
+- (c) Not loading it and relying on the motherboard firmware.
+
+The preferred one is (a). It depends on how the kernel is booted and can only
+be verified on real hardware, because microcode does not load in a virtual
+machine. To keep this option open, the phase 2 kernel keeps
+`CONFIG_BLK_DEV_INITRD` enabled (D-22).
+
+---
+
+## D-18 — Services and package defaults: everything in `/etc`
+
+**Status:** taken (confirmed by Vittorio on 26 November 2026). Closes points
+H-2 and H-3.
+
+**Problem.** Chimera installs files provided by packages in `/usr/lib/*.d`
 (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`,
-`modules-load.d`, `binfmt.d`) e riserva `/etc/*.d` alle modifiche
-dell'amministratore. È la cascata "default in `lib`, override in `etc`" che
-C-3 vuole evitare. Riguarda 98 template con servizi e 81 con `tmpfiles` o
-`sysusers`.
+`modules-load.d`, `binfmt.d`) and reserves `/etc/*.d` for the administrator's
+changes. This is the "defaults in `lib`, overrides in `etc`" cascade that C-3
+wants to avoid. It affects 98 templates with services and 81 with `tmpfiles`
+or `sysusers`.
 
-**Opzioni**
-1. `/lib/*.d` per i pacchetti, `/etc/*.d` per l'amministratore (come Chimera,
-   senza `/usr`).
-2. Tutto in `/etc/*.d`, una sola cartella per tipo.
-3. Tutto in `/lib/*.d`, nessuna cartella in `/etc`.
+**Options**
+1. `/lib/*.d` for packages, `/etc/*.d` for the administrator (like Chimera,
+   without `/usr`).
+2. Everything in `/etc/*.d`, a single directory per type.
+3. Everything in `/lib/*.d`, no directory in `/etc`.
 
-**Decisione:** opzione 2.
+**Decision:** option 2.
 
-**Motivazione**
-- L'opzione 1 è la cascata che C-3 vieta: due livelli, di cui uno prevale
-  sull'altro, e i default fuori da `/etc`.
-- L'opzione 3 non ha cascata, ma regge solo se un file di servizio non è
-  considerato configurazione. Lo è: contiene argomenti del comando,
-  dipendenze, riavvio automatico, destinazione dei log. Inoltre le modifiche
-  dell'amministratore verrebbero sovrascritte da apk a ogni aggiornamento e
-  non sarebbero coperte da git.
-- L'opzione 2 è coerente con C-1 e C-3 e con il criterio di accettazione della
-  fase 4 (`ls /etc/dinit.d/` mostra tutti i servizi).
-- Un solo posto da guardare per sapere cosa parte all'avvio.
-- Il rischio dell'opzione 2, cioè perdere le proprie modifiche a un
-  aggiornamento, è coperto due volte: apk non sovrascrive i file di `/etc`
-  modificati, e `/etc` è sotto git (C-4).
+**Rationale**
+- Option 1 is the cascade that C-3 forbids: two levels, one overriding the
+  other, and the defaults outside `/etc`.
+- Option 3 has no cascade, but holds only if a service file is not considered
+  configuration. It is: it contains command arguments, dependencies,
+  automatic restart, log destination. Moreover, the administrator's changes
+  would be overwritten by apk at each update and would not be covered by git.
+- Option 2 is consistent with C-1 and C-3 and with the phase 4 acceptance
+  criterion (`ls /etc/dinit.d/` shows all services).
+- A single place to look to know what starts at boot.
+- The risk of option 2, losing one's changes at an update, is covered twice:
+  apk does not overwrite modified files in `/etc`, and `/etc` is under git
+  (C-4).
 
-**Conseguenze**
-- In cbuild, con il layout senza `/usr`, i percorsi `usr/lib/<cartella>` delle
-  sette cartelle elencate vengono portati in `etc/<cartella>` e il lint non le
-  rifiuta più in `/etc`. Fatto sul branch `nonux` di cports e verificato con un
-  pacchetto di prova: servizio in `/etc/dinit.d`, abilitazione in
-  `/etc/dinit.d/boot.d`, `tmpfiles`, `sysusers` e `sysctl` in `/etc`.
-- I link di abilitazione predefinita dei pacchetti finiscono in
-  `/etc/dinit.d/boot.d`, la stessa cartella in cui l'amministratore abilita i
-  servizi: disabilitare un servizio significa cancellare un file di un
-  pacchetto. Da regolare nella guida di stile (fase 5).
-- Restano fuori dalla decisione altre cartelle con lo stesso schema, che cbuild
-  oggi vuole in `/usr/lib`: `pam.d`, `udev/rules.d`, `udev/hwdb.d`, `kernel.d`.
-  Da decidere quando si portano quei pacchetti.
-- dinit, `sd-tools` e gli helper di `dinit-chimera` vanno configurati per
-  leggere una sola cartella.
-- Se un pacchetto aggiorna un servizio che l'amministratore ha modificato, apk
-  lascia un file `.apk-new` da confrontare a mano: serve una regola nella
-  guida di stile (fase 5).
+**Consequences**
+- In cbuild, with the layout without `/usr`, the `usr/lib/<directory>` paths
+  of the seven listed directories are moved to `etc/<directory>` and the lint
+  no longer rejects them in `/etc`. Done on the `nonux` branch of cports and
+  verified with a test package: service in `/etc/dinit.d`, enablement in
+  `/etc/dinit.d/boot.d`, `tmpfiles`, `sysusers` and `sysctl` in `/etc`.
+- The packages' default enablement links end up in `/etc/dinit.d/boot.d`, the
+  same directory in which the administrator enables services: disabling a
+  service means deleting a file belonging to a package. To be settled in the
+  style guide (phase 5).
+- Other directories with the same scheme, which cbuild currently wants in
+  `/usr/lib`, stay outside the decision: `pam.d`, `udev/rules.d`,
+  `udev/hwdb.d`, `kernel.d`. To be decided when those packages are ported.
+- dinit, `sd-tools` and the `dinit-chimera` helpers must be configured to
+  read a single directory.
+- If a package updates a service that the administrator has modified, apk
+  leaves a `.apk-new` file to compare by hand: a rule is needed in the style
+  guide (phase 5).
 
-### D-18b — Avvio: servizi nostri, shell solo come eccezione documentata
+### D-18b — Boot: our own services, shell only as a documented exception
 
-**Stato:** presa (Vittorio, 26 novembre 2026). Sostituisce la proposta
-precedente ("spostare i percorsi ora, convertire in fase 4").
+**Status:** taken (Vittorio, 26 November 2026). Replaces the previous proposal
+("move the paths now, convert in phase 4").
 
-**Contesto.** `dinit-chimera` (letto al commit `e7e37f5`) contiene 36 script
-shell per circa 790 righe, 13 programmi di supporto in C++ per circa 5300
-righe, 55 file di servizio, uno script `init` di 81 righe e uno di
-spegnimento di 34. Gli script sono di tre tipi:
+**Context.** `dinit-chimera` (read at commit `e7e37f5`) contains 36 shell
+scripts totalling about 790 lines, 13 C++ helper programs totalling about
+5300 lines, 55 service files, an 81-line `init` script and a 34-line shutdown
+script. The scripts are of three kinds:
 
-| Tipo | Quanti | Destino |
+| Kind | How many | Fate |
 |------|--------|---------|
-| Funzioni escluse (kdump, cryptsetup, zram, btrfs, ZFS, dmraid, binfmt, conteggio degli avvii) | 9 script, 213 righe | Si tolgono (D-19, D-20, D-21, D-22) |
-| Involucri che impostano l'ambiente e lanciano un programma C++ | almeno 11 | Il servizio chiama direttamente il programma |
-| Logica vera (fsck, tmpfs, machine-id, LVM, RAID, hostname, …) | una quindicina, circa 450 righe | Vedi sotto |
+| Excluded features (kdump, cryptsetup, zram, btrfs, ZFS, dmraid, binfmt, boot counting) | 9 scripts, 213 lines | Removed (D-19, D-20, D-21, D-22) |
+| Wrappers that set up the environment and launch a C++ program | at least 11 | The service calls the program directly |
+| Real logic (fsck, tmpfs, machine-id, LVM, RAID, hostname, …) | about fifteen, about 450 lines | See below |
 
-**Opzioni:** (A) tenere gli script spostando i percorsi; (B) servizi diretti,
-shell solo dove c'è logica vera; (C) zero shell, con la logica in un programma
-compilato.
+**Options:** (A) keep the scripts, moving the paths; (B) direct services,
+shell only where there is real logic; (C) zero shell, with the logic in a
+compiled program.
 
-**Decisione**
-1. **Opzione B, per ora.** I servizi chiamano direttamente i programmi. Uno
-   script shell è ammesso solo dove serve logica che un file di servizio non sa
-   esprimere, ed è un'eccezione documentata. L'opzione C resta un obiettivo
-   successivo.
-2. **Niente opzioni di ripristino dalla riga di comando del kernel**
-   (`fastboot`, `forcefsck`, `fsck.mode`, `fsck.repair`, `dinit_skip_volumes`).
-3. **Pacchetto nostro.** I servizi stanno nella cartella `services/` di questo
-   repository e vengono impacchettati a parte. `dinit-chimera` si compila
-   senza modifiche e se ne usano solo i programmi di supporto: non si mantiene
-   un fork dei suoi servizi.
-4. **In fase 2, non in fase 4.** La fase 2 del piano prevede già di scrivere i
-   servizi di base; adattare gli script di Chimera per poi sostituirli sarebbe
-   lavoro sprecato.
+**Decision**
+1. **Option B, for now.** Services call programs directly. A shell script is
+   allowed only where logic is needed that a service file cannot express, and
+   it is a documented exception. Option C remains a later goal.
+2. **No recovery options on the kernel command line** (`fastboot`,
+   `forcefsck`, `fsck.mode`, `fsck.repair`, `dinit_skip_volumes`).
+3. **Our own package.** The services live in the `services/` directory of
+   this repository and are packaged separately. `dinit-chimera` is built
+   without changes and only its helper programs are used: no fork of its
+   services is maintained.
+4. **In phase 2, not in phase 4.** Phase 2 of the plan already foresees
+   writing the base services; adapting Chimera's scripts only to replace them
+   later would be wasted work.
 
-**Si toglie anche** la logica di portabilità che su un sistema noto non serve:
-controlli "se il programma non è installato esci", rilevamento dei container,
-percorsi alternativi dei file di configurazione.
+**Also removed** is the portability logic that a known system does not need:
+"if the program is not installed, exit" checks, container detection,
+alternative configuration file paths.
 
-**Conseguenze**
-- A-1 è rispettato con eccezioni elencate. L'elenco delle eccezioni va tenuto
-  in `services/` accanto agli script, ognuna con il motivo.
-- Senza le opzioni da riga di comando, per saltare o forzare un controllo del
-  filesystem bisogna avviare un altro sistema o modificare la configurazione.
-- La fase 2 si allarga e somma toolchain nuova e avvio nuovo. Mitigazione: i
-  servizi non dipendono dal layout, quindi si sviluppano e si provano su una
-  Chimera normale in macchina virtuale, in parallelo alla fase 1.
-- La fase 4 si riduce: restano rete, firewall, log, scheduler, dispositivi.
-- Il pacchetto dei servizi dipende dai programmi di `dinit-chimera`: a ogni
-  sincronizzazione va controllato che i loro argomenti non siano cambiati.
+**Consequences**
+- A-1 is respected with listed exceptions. The list of exceptions must be
+  kept in `services/` next to the scripts, each with its reason.
+- Without the command-line options, skipping or forcing a filesystem check
+  requires booting another system or changing the configuration.
+- Phase 2 grows and combines a new toolchain with a new boot. Mitigation: the
+  services do not depend on the layout, so they are developed and tested on a
+  normal Chimera in a virtual machine, in parallel with phase 1.
+- Phase 4 shrinks: network, firewall, logs, scheduler, devices remain.
+- The services package depends on the `dinit-chimera` programs: at each sync
+  it must be checked that their arguments have not changed.
 
-**Da verificare**
-- Se lo script `init` si può eliminare facendo partire dinit direttamente dal
-  kernel.
-- Quali script di logica vera restano come eccezioni: sono stati letti per
-  intero solo `root-fsck`, `lvm`, `mdadm`, `hostname`, `fs-fstab`, `tmpfiles`.
-
----
-
-## D-19 — Nessuna cifratura del disco
-
-**Stato:** presa (Vittorio, 26 novembre 2026).
-
-**Opzioni:** radice cifrata, solo `/home` cifrata, nessuna cifratura.
-
-**Decisione:** nessuna cifratura.
-
-**Motivazione:** la radice cifrata impone un initramfs che chieda la
-passphrase, e quello di Chimera (`initramfs-tools`, `cryptsetup-scripts`) è
-fatto di script shell. Senza cifratura l'avvio è più semplice e il sistema
-minimo ha meno pacchetti.
-
-**Conseguenze**
-- Chi ha accesso fisico al disco legge tutto, comprese le password Wi-Fi
-  salvate da iwd e le chiavi host di SSH.
-- `cryptsetup` e i relativi servizi di avvio di `dinit-chimera` non entrano nel
-  sistema.
-
-**Quando rivederla:** se la distro viene installata su un portatile.
+**To verify**
+- Whether the `init` script can be removed by having the kernel start dinit
+  directly.
+- Which real-logic scripts remain as exceptions: only `root-fsck`, `lvm`,
+  `mdadm`, `hostname`, `fs-fstab`, `tmpfiles` have been read in full.
 
 ---
 
-## D-20 — Volumi: LVM e RAID software sì, zram e kdump no
+## D-19 — No disk encryption
 
-**Stato:** presa (Vittorio, 26 novembre 2026).
+**Status:** taken (Vittorio, 26 November 2026).
 
-**Decisione:** il sistema supporta LVM e RAID software (`mdadm`). Non supporta
-zram né kdump.
+**Options:** encrypted root, only `/home` encrypted, no encryption.
 
-**Conseguenze**
-- Entrano nel sistema `lvm2` e `mdadm` con i loro servizi di avvio. `lvm2` è
-  tra i pacchetti più costosi dell'inventario (51 righe con `usr`).
-- I servizi di avvio per LVM e RAID si riscrivono come servizi nostri in
-  fase 2 (D-18b); quelli di `dinit-chimera` per cryptsetup, zram e kdump si
-  tolgono.
-- Lo swap, se serve, è una partizione o un volume normale.
-- LVM e RAID si usano per `/home`, `/var` e i dati, non per la radice: vedi D-22.
+**Decision:** no encryption.
 
----
+**Rationale:** an encrypted root requires an initramfs that asks for the
+passphrase, and Chimera's (`initramfs-tools`, `cryptsetup-scripts`) is made of
+shell scripts. Without encryption the boot is simpler and the minimal system
+has fewer packages.
 
-## D-21 — Filesystem ext4, nessuno snapshot
+**Consequences**
+- Anyone with physical access to the disk can read everything, including the
+  Wi-Fi passwords saved by iwd and the SSH host keys.
+- `cryptsetup` and the related `dinit-chimera` boot services do not enter the
+  system.
 
-**Stato:** presa (Vittorio, 26 novembre 2026).
-
-**Opzioni:** ext4 con i due meccanismi di ripristino del piano; btrfs con uno
-snapshot prima di ogni aggiornamento.
-
-**Decisione:** ext4, nessuno snapshot.
-
-**Motivazione:** gli snapshot non sostituiscono git su `/etc` (C-4), quindi i
-meccanismi di ripristino diventerebbero tre; richiedono btrfs e uno strumento
-da scrivere e mantenere.
-
-**Conseguenze**
-- Il ripristino resta quello del piano: rollback di `/etc` con git e avvio di
-  una UKI precedente.
-- Un aggiornamento di pacchetti andato male si annulla reinstallando le
-  versioni precedenti: va tenuta la cache di apk.
-- Con LVM (D-20) restano possibili gli snapshot di volume, come strumento
-  manuale e non come parte della procedura di aggiornamento.
-
-**Quando rivederla:** dopo la fase 7. Passare a btrfs richiede una
-reinstallazione.
+**When to revisit it:** if the distro is installed on a laptop.
 
 ---
 
-## D-22 — Nessun initramfs, radice su partizione semplice
+## D-20 — Volumes: LVM and software RAID yes, zram and kdump no
 
-**Stato:** presa (Vittorio, 26 novembre 2026).
+**Status:** taken (Vittorio, 26 November 2026).
 
-**Opzioni:** radice su partizione semplice senza initramfs; radice su LVM o
-RAID con initramfs.
+**Decision:** the system supports LVM and software RAID (`mdadm`). It
+supports neither zram nor kdump.
 
-**Decisione:** la radice sta su una partizione semplice (ext4, D-21) e il
-kernel la monta da solo. Non esiste un initramfs. LVM e RAID (D-20) vengono
-attivati dai servizi dinit dopo l'avvio e si usano per `/home`, `/var` e i
-dati.
-
-**Motivazione:** senza cifratura (D-19) niente obbliga ad avere un initramfs,
-e quello di Chimera è fatto di script shell (`initramfs-tools`, 57 righe con
-`usr` nell'inventario), contro A-1. Toglierlo elimina un pacchetto, un
-generatore e un passaggio dell'avvio.
-
-**Conseguenze**
-- Serve una configurazione del kernel nostra, diversa da quella di Chimera: i
-  driver di archiviazione e ext4 vanno compilati dentro il kernel, non come
-  moduli. Si includono i driver comuni (NVMe, SATA/AHCI, virtio, archiviazione
-  USB), non solo quelli di una macchina: lo stesso kernel serve la macchina
-  virtuale e l'hardware reale, e cambiare disco non richiede di ricompilarlo.
-- I driver di LVM e RAID possono restare moduli: servono solo dopo il montaggio
-  della radice.
-- **Microcodice della CPU: scelta rinviata a D-16 (fase 4).** Le strade sono
-  tre: (a) un archivio separato che contiene solo il file del microcodice,
-  senza script né programmi, che il kernel riceve come initrd; (b) il
-  microcodice incluso nel kernel, da ricompilare a ogni aggiornamento; (c) non
-  caricarlo e affidarsi al firmware della scheda madre. La preferita è (a), ma
-  dipende da come si avvia il kernel e si può verificare solo su hardware
-  reale: in macchina virtuale il microcodice non si carica.
-- **Vincolo per la fase 2:** la configurazione del kernel tiene attivo il
-  supporto agli archivi caricati all'avvio (`CONFIG_BLK_DEV_INITRD`), anche se
-  non esiste un initramfs, per non chiudere la strada (a).
-- Non c'è una shell di emergenza: se la radice non si monta il kernel si ferma
-  e per riparare serve un supporto di avvio esterno.
-- L'ibernazione funziona solo con una partizione di swap semplice: il kernel
-  da solo non riprende da uno swap su volume LVM o su RAID software.
-- I percorsi predefiniti del kernel verso `/sbin` (`modprobe`, spegnimento) si
-  fissano nella stessa configurazione o via `sysctl` (vedi `hier.md`).
-- La UKI (D-16) contiene kernel e riga di comando, con la radice indicata per
-  `PARTUUID`, più l'eventuale archivio del microcodice (strada a).
-- La radice non può essere ridimensionata con LVM né avere ridondanza RAID.
-- `/var` su un volume separato deve essere montata presto: i servizi che
-  scrivono log o stato dipendono dal suo mount.
-- I pacchetti `initramfs-tools` e gli hook `install_initramfs` dei template
-  non si usano.
-
-**Quando rivederla:** se serve la radice cifrata o ridondante, oppure
-l'ibernazione con lo swap su LVM o RAID. Un'alternativa da valutare in quel caso è un
-initramfs minimo nostro, con un solo programma e senza shell.
+**Consequences**
+- `lvm2` and `mdadm` enter the system with their boot services. `lvm2` is
+  among the most expensive packages in the inventory (51 lines with `usr`).
+- The boot services for LVM and RAID are rewritten as our own services in
+  phase 2 (D-18b); the `dinit-chimera` ones for cryptsetup, zram and kdump are
+  removed.
+- Swap, if needed, is a normal partition or volume.
+- LVM and RAID are used for `/home`, `/var` and data, not for the root: see
+  D-22.
 
 ---
 
-## Punti minori del layout
+## D-21 — ext4 filesystem, no snapshots
 
-Punti di `hier.md` non coperti sopra. Tutti confermati da Vittorio il 26
-novembre 2026, tranne H-7 e H-8, confermati il 28 novembre 2026.
+**Status:** taken (Vittorio, 26 November 2026).
 
-| Punto | Decisione | Motivazione |
+**Options:** ext4 with the plan's two recovery mechanisms; btrfs with a
+snapshot before each update.
+
+**Decision:** ext4, no snapshots.
+
+**Rationale:** snapshots do not replace git on `/etc` (C-4), so there would be
+three recovery mechanisms; they require btrfs and a tool to write and
+maintain.
+
+**Consequences**
+- Recovery stays as in the plan: rollback of `/etc` with git and booting a
+  previous UKI.
+- A failed package update is undone by reinstalling the previous versions:
+  the apk cache must be kept.
+- With LVM (D-20) volume snapshots remain possible, as a manual tool and not
+  as part of the update procedure.
+
+**When to revisit it:** after phase 7. Switching to btrfs requires a
+reinstall.
+
+---
+
+## D-22 — No initramfs, root on a plain partition
+
+**Status:** taken (Vittorio, 26 November 2026).
+
+**Options:** root on a plain partition without initramfs; root on LVM or RAID
+with initramfs.
+
+**Decision:** the root is on a plain partition (ext4, D-21) and the kernel
+mounts it by itself. There is no initramfs. LVM and RAID (D-20) are activated
+by dinit services after boot and are used for `/home`, `/var` and data.
+
+**Rationale:** without encryption (D-19) nothing forces an initramfs, and
+Chimera's is made of shell scripts (`initramfs-tools`, 57 lines with `usr` in
+the inventory), against A-1. Removing it eliminates a package, a generator and
+a boot step.
+
+**Consequences**
+- We need our own kernel configuration, different from Chimera's: storage
+  drivers and ext4 must be built into the kernel, not as modules. The common
+  drivers are included (NVMe, SATA/AHCI, virtio, USB storage), not only those
+  of one machine: the same kernel serves the virtual machine and real
+  hardware, and changing disk does not require rebuilding it.
+- The LVM and RAID drivers can stay modules: they are needed only after the
+  root is mounted.
+- **CPU microcode: choice deferred to D-16 (phase 4).** There are three
+  options: (a) a separate archive that contains only the microcode file, with
+  no scripts or programs, which the kernel receives as an initrd; (b)
+  microcode built into the kernel, rebuilt at each update; (c) not loading it
+  and relying on the motherboard firmware. The preferred one is (a), but it
+  depends on how the kernel is booted and can only be verified on real
+  hardware: microcode does not load in a virtual machine.
+- **Constraint for phase 2:** the kernel configuration keeps support for
+  archives loaded at boot (`CONFIG_BLK_DEV_INITRD`) enabled, even though there
+  is no initramfs, so as not to rule out option (a).
+- There is no emergency shell: if the root does not mount, the kernel stops
+  and repairing it requires an external boot medium.
+- Hibernation works only with a plain swap partition: the kernel alone does
+  not resume from swap on an LVM volume or on software RAID.
+- The kernel's default paths to `/sbin` (`modprobe`, shutdown) are set in the
+  same configuration or via `sysctl` (see `hier.md`).
+- The UKI (D-16) contains kernel and command line, with the root given by
+  `PARTUUID`, plus the microcode archive if any (option a).
+- The root cannot be resized with LVM nor have RAID redundancy.
+- `/var` on a separate volume must be mounted early: services that write logs
+  or state depend on its mount.
+- The `initramfs-tools` packages and the templates' `install_initramfs` hooks
+  are not used.
+
+**When to revisit it:** if an encrypted or redundant root is needed, or
+hibernation with swap on LVM or RAID. An alternative to evaluate in that case
+is a minimal initramfs of our own, with a single program and no shell.
+
+---
+
+## Minor layout points
+
+Points of `hier.md` not covered above. All confirmed by Vittorio on 26
+November 2026, except H-7 and H-8, confirmed on 28 November 2026.
+
+| Point | Decision | Rationale |
 |-------|--------------------|-------------|
-| H-1 cartelle temporanee | **Presa:** `/tmp` in RAM, `/var/tmp` vietata | Una sola cartella, niente da pulire. I programmi con temporanei grandi usano `TMPDIR`; quelli con `/var/tmp` nel codice vanno corretti. |
-| H-4 sysroot cross | **Presa:** non impacchettare i cross-compilatori | Il piano prevede solo x86_64: senza quei pacchetti la domanda non si pone. |
-| H-5 home dei servizi | **Presa:** `/var/lib/<servizio>` | È già "stato dei servizi" secondo `hier.md`. |
-| H-6 licenze | **Presa:** `/share/licenses/<pacchetto>` | Come Chimera, senza `/usr`. |
-| H-7 LLVM | **Presa (28 novembre 2026):** una sola versione, installata direttamente in `/bin` e `/lib` | Evita l'eccezione a L-1. Se il costo sul template di `llvm` è troppo alto, si ripiega su `/lib/llvm<N>/` come eccezione documentata. `llvm-bootstrap` resta in una cartella propria, solo sulle macchine di build. |
-| H-8 frammenti di profilo della shell | **Presa (28 novembre 2026):** solo `/etc/profile.d`; i pacchetti che scrivono in `/usr/lib/profile.d` finiscono lì per traduzione di cbuild | Chimera legge sia `/etc/profile.d` sia `/usr/lib/profile.d`: è la stessa cascata "default in `lib`, override in `etc`" che D-18 elimina per i servizi. Riguarda due template, `base-files` e `bash`. |
+| H-1 temporary directories | **Taken:** `/tmp` in RAM, `/var/tmp` forbidden | A single directory, nothing to clean up. Programs with large temporary files use `TMPDIR`; those with `/var/tmp` in the code must be fixed. |
+| H-4 cross sysroot | **Taken:** do not package cross-compilers | The plan foresees only x86_64: without those packages the question does not arise. |
+| H-5 service homes | **Taken:** `/var/lib/<service>` | It is already "service state" according to `hier.md`. |
+| H-6 licences | **Taken:** `/share/licenses/<package>` | Like Chimera, without `/usr`. |
+| H-7 LLVM | **Taken (28 November 2026):** a single version, installed directly in `/bin` and `/lib` | Avoids the exception to L-1. If the cost on the `llvm` template is too high, fall back to `/lib/llvm<N>/` as a documented exception. `llvm-bootstrap` stays in its own directory, only on build machines. |
+| H-8 shell profile fragments | **Taken (28 November 2026):** only `/etc/profile.d`; packages that write to `/usr/lib/profile.d` end up there through cbuild's translation | Chimera reads both `/etc/profile.d` and `/usr/lib/profile.d`: it is the same "defaults in `lib`, overrides in `etc`" cascade that D-18 removes for services. It affects two templates, `base-files` and `bash`. |
