@@ -20,7 +20,7 @@ in [`hier.toml`](hier.toml) e come pagina man in [`man/hier.7`](man/hier.7).
 | `/lib/<pacchetto>/` | Eseguibili interni non destinati al `PATH` (l'equivalente di `libexec`) | Decisione D-6 |
 | `/include` | Header C/C++ | |
 | `/share` | Dati indipendenti dall'architettura: man, locale, icone, font, dati dei pacchetti | |
-| `/etc` | Configurazioni, compresi servizi dinit e default dei pacchetti (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`) | Sotto git. Decisione D-18 |
+| `/etc` | Configurazioni, compresi servizi dinit e default dei pacchetti (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`) e frammenti di profilo della shell (`profile.d`) | Sotto git. Decisioni D-18 e H-8 |
 | `/var` | Dati variabili persistenti: `log/`, `cache/`, `lib/` (stato dei servizi), `spool/` | |
 | `/run` | Dati runtime | tmpfs |
 | `/tmp` | File temporanei | tmpfs |
@@ -111,7 +111,7 @@ Punti da verificare in fase 1 (prefisso `/`):
 ## Casi particolari
 
 Casi che la §2 del piano non copriva. Le decisioni, con motivazione, sono in
-[`decisioni.md`](decisioni.md). Resta aperto solo H-7.
+[`decisioni.md`](decisioni.md). Restano aperti H-7 e H-8, che è una proposta.
 
 | # | Domanda | Decisione |
 |---|---------|----------|
@@ -122,3 +122,4 @@ Casi che la §2 del piano non copriva. Le decisioni, con motivazione, sono in
 | H-5 | Home degli utenti di servizio | **Chiuso:** `/var/lib/<servizio>`. |
 | H-6 | Licenze dei pacchetti | **Chiuso:** `/share/licenses/<pacchetto>`. |
 | H-7 | Installazioni affiancate di più versioni (es. LLVM in `/usr/lib/llvm23`) | **Aperto.** Obiettivo: una sola versione di LLVM, direttamente in `/bin` e `/lib`. Decisione in fase 1; ripiego: `/lib/llvm<N>/`. |
+| H-8 | Frammenti di profilo della shell (Chimera: `/usr/lib/profile.d` e `/etc/profile.d`) | **Proposta:** solo `/etc/profile.d`, come D-18. |
