@@ -22,6 +22,7 @@ ripetute qui.
 | D-22 | Nessun initramfs, radice su partizione semplice | presa |
 | H-1 | `/tmp` in RAM, `/var/tmp` vietata | presa |
 | H-7 | LLVM in versione unica | obiettivo, decisione rinviata alla fase 1 |
+| H-8 | Frammenti di profilo della shell solo in `/etc/profile.d` | proposta |
 | H-4 | Cross-compilatori non impacchettati | presa |
 | H-5 | Home dei servizi in `/var/lib/<servizio>` | presa |
 | H-6 | Licenze in `/share/licenses/<pacchetto>` | presa |
@@ -374,7 +375,8 @@ initramfs minimo nostro, con un solo programma e senza shell.
 ## Punti minori del layout
 
 Punti di `hier.md` non coperti sopra. Tutti confermati da Vittorio il 26
-novembre 2026, tranne H-7 che è un obiettivo con decisione rinviata.
+novembre 2026, tranne H-7, che è un obiettivo con decisione rinviata, e H-8,
+che è una proposta della fase 1.
 
 | Punto | Decisione | Motivazione |
 |-------|--------------------|-------------|
@@ -383,3 +385,4 @@ novembre 2026, tranne H-7 che è un obiettivo con decisione rinviata.
 | H-5 home dei servizi | **Presa:** `/var/lib/<servizio>` | È già "stato dei servizi" secondo `hier.md`. |
 | H-6 licenze | **Presa:** `/share/licenses/<pacchetto>` | Come Chimera, senza `/usr`. |
 | H-7 LLVM | **Obiettivo:** una sola versione, installata direttamente in `/bin` e `/lib`. Decisione rinviata alla fase 1 | Evita l'eccezione a L-1. Se il costo sul template di `llvm` è troppo alto, si ripiega su `/lib/llvm<N>/` come eccezione documentata. `llvm-bootstrap` resta in una cartella propria, solo sulle macchine di build. |
+| H-8 frammenti di profilo della shell | **Proposta (fase 1):** solo `/etc/profile.d`; i pacchetti che scrivono in `/usr/lib/profile.d` finiscono lì per traduzione di cbuild | Chimera legge sia `/etc/profile.d` sia `/usr/lib/profile.d`: è la stessa cascata "default in `lib`, override in `etc`" che D-18 elimina per i servizi. Riguarda due template, `base-files` e `bash`. |
