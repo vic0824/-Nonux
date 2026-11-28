@@ -111,7 +111,7 @@ Punti da verificare in fase 1 (prefisso `/`):
 ## Casi particolari
 
 Casi che la §2 del piano non copriva. Le decisioni, con motivazione, sono in
-[`decisioni.md`](decisioni.md). Restano aperti H-7 e H-8, che è una proposta.
+[`decisioni.md`](decisioni.md). Resta aperto solo H-7.
 
 | # | Domanda | Decisione |
 |---|---------|----------|
@@ -122,4 +122,4 @@ Casi che la §2 del piano non copriva. Le decisioni, con motivazione, sono in
 | H-5 | Home degli utenti di servizio | **Chiuso:** `/var/lib/<servizio>`. |
 | H-6 | Licenze dei pacchetti | **Chiuso:** `/share/licenses/<pacchetto>`. |
 | H-7 | Installazioni affiancate di più versioni (es. LLVM in `/usr/lib/llvm23`) | **Aperto.** Obiettivo: una sola versione di LLVM, direttamente in `/bin` e `/lib`. Decisione in fase 1; ripiego: `/lib/llvm<N>/`. |
-| H-8 | Frammenti di profilo della shell (Chimera: `/usr/lib/profile.d` e `/etc/profile.d`) | **Proposta:** solo `/etc/profile.d`, come D-18. |
+| H-8 | Frammenti di profilo della shell (Chimera: `/usr/lib/profile.d` e `/etc/profile.d`) | **Chiuso:** solo `/etc/profile.d`, come D-18. |

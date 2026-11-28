@@ -46,7 +46,7 @@ resta identica a quella di Chimera.
   cartella per gli eseguibili la sua logica si riduce a garantire `/bin`.
 - **`cbuild.util.layout`.** I template possono importare solo moduli di
   `cbuild.util`, quindi il layout è esposto anche lì.
-- **`profile.d` in `/etc`** (proposta H-8 in `decisioni.md`). Si aggiunge alle
+- **`profile.d` in `/etc`** (H-8 in `decisioni.md`). Si aggiunge alle
   cartelle che cbuild sposta da `/usr/lib` a `/etc`, per lo stesso motivo di
   D-18.
 
