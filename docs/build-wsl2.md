@@ -307,7 +307,8 @@ git pull --recurse-submodules
 
 ### 15. Build LLVM
 
-This is the long one: several hours, likely 4 to 8. Keep the PC plugged in
+This is the long one: a few hours, with flang and MLIR left out (decision
+H-9). Keep the PC plugged in
 (step 5). `-j 6` runs six jobs at a time, about 2 GB of RAM each; if the
 build stops with `Killed`, run it again with `-j 4`.
 

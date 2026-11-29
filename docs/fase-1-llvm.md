@@ -5,10 +5,12 @@ Second step of phase 1, after [`musl` and `base-files`](fase-1-base.md):
 straight into `/bin`, `/lib`, `/include` and `/share` (decision H-7 in
 [`decisioni.md`](decisioni.md)). 29 November 2026.
 
-**Status:** the template builds and packages in the cloud, and a clang
-installed in a root with no `/usr` compiles and runs C and C++ programs with
-no extra options. The cloud build left out flang, MLIR and LTO to save time;
-the full build is still to be done on Vic's laptop (below).
+**Status:** the template builds and packages both in the cloud and in a
+full build on Vic's laptop (with flang, MLIR and LTO), and a clang installed
+in a root with no `/usr` compiles and runs C and C++ programs with no extra
+options. After that build, flang and MLIR were dropped from Nonux builds
+(decision H-9 in [`decisioni.md`](decisioni.md)): from now on `llvm23` is
+built without them.
 
 ## Changes to cports
 
@@ -134,14 +136,12 @@ Proven in the cloud: the template, the two patches and the cbuild change
 build, the packages have no `/usr`, clang searches `/include` and `/lib` by
 itself, and C and C++ programs build and run in a root without `/usr`.
 
+Proven on Vic's laptop on 29 November 2026: the full build, with flang,
+MLIR and ThinLTO, packages with no `/usr` after the flang-rt fix, and
+`image/check-llvm.sh` ends with "All good".
+
 Not proven yet:
 
-- **flang and MLIR.** Their subpackages take `include/flang`,
-  `include/mlir*`, `lib/cmake/{flang,mlir}` and `lib/lib{MLIR,mlir,FIR,
-  flang,Fortran,HLFIR}*`, the same patterns as Chimera translated by
-  cbuild, but they have not been built.
-- **LTO** (ThinLTO, enabled for x86_64): changes how the binaries are
-  linked, not where they go.
 - **scan-build at run time.** The helpers are where the patched scripts
   look for them, but no analysis has been run.
 - **The dependencies of LLVM without `/usr`**: zlib-ng-compat, zstd,
@@ -149,33 +149,20 @@ Not proven yet:
   built with `CBUILD_TARGET_PREFIX=/` before a root can be installed with
   apk alone.
 
-## Full build on the laptop
+## Build on the laptop
 
-Steps for Vic, after the guide [`build-wsl2.md`](build-wsl2.md) (part 4).
-Expected time: several hours, likely 4 to 8, because the full build adds
-flang and MLIR (about as big as clang itself) and LTO. RAM is the limit,
-not the CPU: `-j 6` keeps about 2 GB per job with the 12 GB given to WSL.
-
-```
-cd ~/-Nonux/cports
-CBUILD_TARGET_PREFIX=/ ./cbuild -K -r packages-nonux -j 6 pkg main/llvm23
-CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm
-../image/check-llvm.sh
-```
-
-`-K` keeps the build directory and the build dependencies if something
-fails. Without `-D`, cbuild always starts again from scratch; to resume a
-build that failed after compiling, run the same command with `-D -K`.
+Steps for Vic: [`build-wsl2.md`](build-wsl2.md), part 4, which also explains
+how to resume a build that failed. Without flang and MLIR (H-9) the build
+is about half of the full one, which took several hours with LTO.
 
 ## What is left
 
-1. The full build above, with flang, MLIR and LTO.
-2. LLVM's run-time dependencies without `/usr` (list above), so that the
+1. LLVM's run-time dependencies without `/usr` (list above), so that the
    check can install everything with apk and copy nothing from the build
    root.
-3. `llvm-bootstrap` stays as in Chimera, in `/usr/lib/llvm-bootstrap` of the
+2. `llvm-bootstrap` stays as in Chimera, in `/usr/lib/llvm-bootstrap` of the
    build root (H-7): it is only used to build, never installed on Nonux.
-4. In cbuild, `cmake.py` still passes `CMAKE_PREFIX_PATH=<sysroot>/usr/lib/llvm<N>`
+3. In cbuild, `cmake.py` still passes `CMAKE_PREFIX_PATH=<sysroot>/usr/lib/llvm<N>`
    for templates with `llvmflags`. That path is in the build root, which keeps
    the Chimera layout, so it is right for now; it has to change when the build
    root itself has no `/usr` (phase 3).

@@ -67,10 +67,10 @@ for n in llvm23 llvm23-libs llvm23-binutils llvm23-clang llvm23-clang-libs \
     sudo "$APK" extract --allow-untrusted --destination "$ROOT" \
         "$PKGS/$n"-[0-9]*.apk >/dev/null
 done
+ls "$ROOT" | tr '\n' ' '; echo
 # mount point for the work directory: the root belongs to root, so bwrap
 # run as a normal user cannot create it
 sudo mkdir -p "$ROOT/w"
-ls "$ROOT" | tr '\n' ' '; echo
 
 echo "== 3. Libraries copied from the Chimera build root (not built without /usr yet)"
 needed() {

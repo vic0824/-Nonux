@@ -373,7 +373,8 @@ is a minimal initramfs of our own, with a single program and no shell.
 ## Minor layout points
 
 Points of `hier.md` not covered above. All confirmed by Vittorio on 26
-November 2026, except H-7 and H-8, confirmed on 28 November 2026.
+November 2026, except H-7 and H-8, confirmed on 28 November 2026, and H-9,
+confirmed on 29 November 2026.
 
 | Point | Decision | Rationale |
 |-------|--------------------|-------------|
@@ -383,6 +384,7 @@ November 2026, except H-7 and H-8, confirmed on 28 November 2026.
 | H-6 licences | **Taken:** `/share/licenses/<package>` | Like Chimera, without `/usr`. |
 | H-7 LLVM | **Taken (28 November 2026):** a single version, installed directly in `/bin` and `/lib` | Avoids the exception to L-1. If the cost on the `llvm` template is too high, fall back to `/lib/llvm<N>/` as a documented exception. `llvm-bootstrap` stays in its own directory, only on build machines. |
 | H-8 shell profile fragments | **Taken (28 November 2026):** only `/etc/profile.d`; packages that write to `/usr/lib/profile.d` end up there through cbuild's translation | Chimera reads both `/etc/profile.d` and `/usr/lib/profile.d`: it is the same "defaults in `lib`, overrides in `etc`" cascade that D-18 removes for services. It affects two templates, `base-files` and `bash`. |
+| H-9 flang and MLIR | **Taken (29 November 2026):** not built; `llvm23` and `llvm` drop them when `CBUILD_TARGET_PREFIX=/` is set | They roughly double the LLVM build (hours on the laptop) for features nobody needs yet, and nothing else in cports uses them (`openblas` has only a FIXME for flang). They can come back by removing one condition in the two templates; the flang-rt fix for `/include` stays in place for that. |
 
 ### H-7 in practice (29 November 2026)
 
