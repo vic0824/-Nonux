@@ -359,7 +359,8 @@ image/check-llvm.sh
 ```
 
 The script checks that the LLVM packages contain no `/usr`, installs them
-in an empty root (`/tmp/radice-llvm`), and compiles and runs a C and a C++
+in an empty root (`~/.cache/nonux/radice-llvm`, not in `/tmp`, which WSL
+keeps in a RAM disk of a few GB), and compiles and runs a C and a C++
 program there with clang, without any option. It asks for the password for
 `sudo`. Expected end:
 

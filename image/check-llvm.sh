@@ -18,8 +18,12 @@ CPORTS="$(cd "${1:-$(dirname "$0")/../cports}" && pwd)"
 REPO="$CPORTS/packages-nonux/main"
 ARCH=x86_64
 BLDROOT="$CPORTS/bldroot"
-ROOT="${RADICE:-/tmp/radice-llvm}"
-WORK="$(mktemp -d)"
+# Not in /tmp: on WSL it is a small tmpfs, and the root takes a few GB.
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nonux"
+mkdir -p "$CACHE"
+ROOT="${RADICE:-$CACHE/radice-llvm}"
+WORK="$(mktemp -d "${TMPDIR:-$CACHE}/check-llvm.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
 APK="$(command -v "${CBUILD_APK_PATH:-apk}")"
 PKGS="$REPO/$ARCH"
 FORBIDDEN='usr sbin lib64 lib32 libexec opt media srv'
@@ -123,5 +127,4 @@ run /w/ciao
 run /w/ciaoxx
 run /lib/ld-musl-x86_64.so.1 --list /w/ciaoxx
 
-rm -rf "$WORK"
-echo "== All good."
+echo "== All good. The test root stays in $ROOT; remove it with: sudo rm -rf $ROOT"
