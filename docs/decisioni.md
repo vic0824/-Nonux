@@ -383,3 +383,23 @@ November 2026, except H-7 and H-8, confirmed on 28 November 2026.
 | H-6 licences | **Taken:** `/share/licenses/<package>` | Like Chimera, without `/usr`. |
 | H-7 LLVM | **Taken (28 November 2026):** a single version, installed directly in `/bin` and `/lib` | Avoids the exception to L-1. If the cost on the `llvm` template is too high, fall back to `/lib/llvm<N>/` as a documented exception. `llvm-bootstrap` stays in its own directory, only on build machines. |
 | H-8 shell profile fragments | **Taken (28 November 2026):** only `/etc/profile.d`; packages that write to `/usr/lib/profile.d` end up there through cbuild's translation | Chimera reads both `/etc/profile.d` and `/usr/lib/profile.d`: it is the same "defaults in `lib`, overrides in `etc`" cascade that D-18 removes for services. It affects two templates, `base-files` and `bash`. |
+
+### H-7 in practice (29 November 2026)
+
+How the `llvm23` template implements H-7 with `CBUILD_TARGET_PREFIX=/`.
+Details and test: [`fase-1-llvm.md`](fase-1-llvm.md).
+
+- **No `/lib/llvm<N>/` fallback needed.** LLVM installs with the `/` prefix
+  and its own layout (`/bin`, `/lib`, `/lib/clang/<N>`, `/include`,
+  `/share`) fits `hier.md` as it is.
+- **clang's search paths are fixed with a patch, not with
+  `-DC_INCLUDE_DIRS=/include`** (as `nota-cports.md` proposed). With
+  `C_INCLUDE_DIRS` an absolute path loses the sysroot prefix, and Chimera's
+  fortify directory and the musl order of clang's own headers are skipped.
+  The patch in `patches-nonux` replaces only the paths that name `/usr`.
+- **No `-default` subpackages and no global symlinks.** With one version
+  there is nothing to choose between; the package names stay the same, so
+  the rest of cports is unaffected.
+- **scan-build helpers in `/lib/clang-analyzer/`**, as D-6 asks for a
+  package's internal executables, instead of loose in `/lib`.
+

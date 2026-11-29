@@ -293,6 +293,70 @@ The line that matters most is `allocatore: mimalloc`: it is the one that
 could not be obtained in the cloud. If it appears, **tell me in the
 thread**: the final musl package is done and we move on to LLVM.
 
+## Part 4 — Building and checking LLVM
+
+Do this part after part 3. The details of the changes are in
+[`fase-1-llvm.md`](fase-1-llvm.md).
+
+### 14. Update the repository
+
+```
+cd ~/-Nonux
+git pull --recurse-submodules
+```
+
+### 15. Build LLVM
+
+This is the long one: several hours, likely 4 to 8. Keep the PC plugged in
+(step 5). `-j 6` runs six jobs at a time, about 2 GB of RAM each; if the
+build stops with `Killed`, run it again with `-j 4`.
+
+```
+cd ~/-Nonux/cports
+CBUILD_TARGET_PREFIX=/ ./cbuild -K -r packages-nonux -j 6 pkg main/llvm23
+CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm
+```
+
+In the list of patches the last two must be
+`patching: 0001-clang-headers-and-libraries-without-usr.patch` and
+`patching: 0002-scan-build-internal-executables-in-lib-clang-analyzer.patch`.
+
+If the first command fails **after** the compilation (the lines with
+`[1234/6718]` have reached the end), send me the error and do not start it
+again as it is: cbuild would start from scratch. Once fixed, the same command
+with `-D -K` in place of `-K` resumes from where it stopped.
+
+### 16. Check
+
+```
+cd ~/-Nonux
+image/check-llvm.sh
+```
+
+The script checks that the LLVM packages contain no `/usr`, installs them
+in an empty root (`/tmp/radice-llvm`), and compiles and runs a C and a C++
+program there with clang, without any option. It asks for the password for
+`sudo`. Expected end:
+
+```
+== 4. clang search paths, with no options (expected: /include, nothing under /usr)
+...
+ /include
+ /lib/clang/23/include
+End of search list.
+...
+== 5. C and C++ programs built inside the root, with no options
+C: ciao da Nonux
+C++: ciao da Nonux
+...
+== All good.
+```
+
+Step 3 of the script lists a few libraries copied from Chimera's build
+environment (zlib, zstd and others): that is expected, they are not yet
+built without `/usr`. If you see `== All good.`, **tell me in the thread**,
+together with how long step 15 took.
+
 ## If something goes wrong
 
 Copy the last twenty or so lines of the failed command into the thread. To

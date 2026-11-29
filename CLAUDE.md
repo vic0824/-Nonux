@@ -36,6 +36,8 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `image/check-host.sh` — checks the requirements of the development machine.
 - `image/verifica-musl.sh` — checks musl and base-files after the build
   (guide for Vic's laptop with WSL2: `docs/build-wsl2.md`).
+- `image/check-llvm.sh` — checks LLVM without `/usr` after the build
+  (`docs/fase-1-llvm.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 
 The directories foreseen by the plan and not yet created
