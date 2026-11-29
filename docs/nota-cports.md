@@ -192,7 +192,7 @@ be re-checked on 23.1.6 as packaged by cports):
 
 | Point | Behaviour | What is needed |
 |-------|---------------|------------|
-| C headers | Adds `/include` and then `/usr/include`. If, however, LLVM is configured with `-DC_INCLUDE_DIRS=...`, it uses only that list and skips both. | `-DC_INCLUDE_DIRS=/include` in the template: no patch |
+| C headers | Adds `/include` and then `/usr/include`. If, however, LLVM is configured with `-DC_INCLUDE_DIRS=...`, it uses only that list and skips both. | `-DC_INCLUDE_DIRS=/include` in the template: no patch. **Superseded:** Chimera's patch 0015 drops `/include` on musl, and `C_INCLUDE_DIRS` breaks `--sysroot`; a patch is used instead, see `fase-1-llvm.md` |
 | `/usr/local/include` | Always added, before the rest | One-line patch |
 | Libraries | `/lib` and `/usr/lib` added only if they exist (`addPathIfExists`) | Nothing: without `/usr` they disappear by themselves |
 | musl loader | `/lib/ld-musl-<arch>.so.1` | Already compliant |
