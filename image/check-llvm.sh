@@ -18,8 +18,12 @@ CPORTS="$(cd "${1:-$(dirname "$0")/../cports}" && pwd)"
 REPO="$CPORTS/packages-nonux/main"
 ARCH=x86_64
 BLDROOT="$CPORTS/bldroot"
-ROOT="${RADICE:-/tmp/radice-llvm}"
-WORK="$(mktemp -d)"
+# Not in /tmp: on WSL it is a small tmpfs, and the root takes a few GB.
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nonux"
+mkdir -p "$CACHE"
+ROOT="${RADICE:-$CACHE/radice-llvm}"
+WORK="$(mktemp -d "${TMPDIR:-$CACHE}/check-llvm.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
 APK="$(command -v "${CBUILD_APK_PATH:-apk}")"
 PKGS="$REPO/$ARCH"
 FORBIDDEN='usr sbin lib64 lib32 libexec opt media srv'
@@ -63,6 +67,9 @@ for n in llvm23 llvm23-libs llvm23-binutils llvm23-clang llvm23-clang-libs \
     sudo "$APK" extract --allow-untrusted --destination "$ROOT" \
         "$PKGS/$n"-[0-9]*.apk >/dev/null
 done
+# mount point for the work directory: the root belongs to root, so bwrap
+# run as a normal user cannot create it
+sudo mkdir -p "$ROOT/w"
 ls "$ROOT" | tr '\n' ' '; echo
 
 echo "== 3. Libraries copied from the Chimera build root (not built without /usr yet)"
@@ -96,9 +103,12 @@ run() {
 }
 
 echo "== 4. clang search paths, with no options (expected: /include, nothing under /usr)"
-run /bin/clang -v -E -x c /dev/null -o /dev/null 2>&1 |
-    sed -n '/search starts here:/,/End of search list/p' | tee "$WORK/inc.txt"
-grep -q '^ /include$' "$WORK/inc.txt" || { echo "ERROR: /include missing"; exit 1; }
+if ! run /bin/clang -v -E -x c /dev/null -o /dev/null >"$WORK/clang-v.txt" 2>&1; then
+    echo "ERROR: clang does not run in the root:"; cat "$WORK/clang-v.txt"; exit 1
+fi
+sed -n '/search starts here:/,/End of search list/p' "$WORK/clang-v.txt" | tee "$WORK/inc.txt"
+grep -q '^ /include$' "$WORK/inc.txt" || {
+    echo "ERROR: /include missing. Full output of clang -v:"; cat "$WORK/clang-v.txt"; exit 1; }
 if grep -q '/usr' "$WORK/inc.txt"; then echo "ERROR: /usr in the search list"; exit 1; fi
 run /bin/clang++ -v -E -x c++ /dev/null -o /dev/null 2>&1 |
     sed -n '/search starts here:/,/End of search list/p' | tee "$WORK/incxx.txt"
@@ -123,5 +133,4 @@ run /w/ciao
 run /w/ciaoxx
 run /lib/ld-musl-x86_64.so.1 --list /w/ciaoxx
 
-rm -rf "$WORK"
-echo "== All good."
+echo "== All good. The test root stays in $ROOT; remove it with: sudo rm -rf $ROOT"

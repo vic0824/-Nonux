@@ -314,17 +314,42 @@ build stops with `Killed`, run it again with `-j 4`.
 ```
 cd ~/-Nonux/cports
 CBUILD_TARGET_PREFIX=/ ./cbuild -K -r packages-nonux -j 6 pkg main/llvm23
-CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm
 ```
 
 In the list of patches the last two must be
 `patching: 0001-clang-headers-and-libraries-without-usr.patch` and
 `patching: 0002-scan-build-internal-executables-in-lib-clang-analyzer.patch`.
 
-If the first command fails **after** the compilation (the lines with
-`[1234/6718]` have reached the end), send me the error and do not start it
-again as it is: cbuild would start from scratch. Once fixed, the same command
-with `-D -K` in place of `-K` resumes from where it stopped.
+Only when this command ends without errors, build the metapackage:
+
+```
+CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm
+```
+
+If `main/llvm23` fails **after** the compilation (the lines with
+`[1234/6718]` have reached the end), send me the error and do not run any
+other cbuild command: cbuild would start from scratch, and building another
+package removes the build dependencies that `-K` kept. Once the template is
+fixed, resume with:
+
+```
+cd ~/-Nonux/cports
+CBUILD_TARGET_PREFIX=/ ./cbuild -D -K -r packages-nonux deps main/llvm23
+CBUILD_TARGET_PREFIX=/ ./cbuild -f -D -K -r packages-nonux -j 6 pkg main/llvm23
+```
+
+`deps` reinstalls the build dependencies, `-D` keeps what was already
+compiled and `-f` builds even if an older package is in the repository. If
+the fix changes the configure options, delete the stamps first, so that
+cmake runs again (I will say so when it is needed):
+
+```
+cd ~/-Nonux/cports/bldroot/builddir/llvm23-23.1.6
+rm -f ./*__prepkg_done ./llvm23__install_done ./llvm23__build_done \
+    ./llvm23__configure_done ./wrksrc/boot-clang ./wrksrc/boot-clang++
+```
+
+Only the parts touched by the new options are compiled again.
 
 ### 16. Check
 
@@ -334,7 +359,8 @@ image/check-llvm.sh
 ```
 
 The script checks that the LLVM packages contain no `/usr`, installs them
-in an empty root (`/tmp/radice-llvm`), and compiles and runs a C and a C++
+in an empty root (`~/.cache/nonux/radice-llvm`, not in `/tmp`, which WSL
+keeps in a RAM disk of a few GB), and compiles and runs a C and a C++
 program there with clang, without any option. It asks for the password for
 `sudo`. Expected end:
 
