@@ -49,19 +49,27 @@ All decisions, with their reasons, are recorded in
   documented exception (D-18, D-18b).
 - **Simple storage:** ext4 without snapshots, LVM and software RAID but no
   disk encryption, zram or kdump, and no initramfs (D-19 to D-22).
-- **A single LLVM version**, installed straight into `/bin` and `/lib` (H-7).
+- **A single LLVM version**, installed straight into `/bin` and `/lib` (H-7),
+  without flang and MLIR (H-9).
 
 ## Status
 
 - **Phase 0 (specification and feasibility): closed** on 26 November 2026
   with a go on Chimera. See [`docs/fase-0-chiusura.md`](docs/fase-0-chiusura.md).
-- **Phase 1 (toolchain): in progress.** `base-files` and `musl` build with
-  cbuild without `/usr`, install with apk into an empty root that contains
-  only the allowed folders, and a program built with clang runs inside it
-  ([`docs/fase-1-base.md`](docs/fase-1-base.md)). That musl build used musl's
-  own allocator instead of mimalloc, so the final musl package still has to
-  be built. Next: making clang look for headers in `/include`, in the LLVM
-  template.
+- **Phase 1 (toolchain): in progress.** Built and checked without `/usr` on
+  an x86_64 laptop (29 November 2026):
+  - `base-files` and `musl`, with mimalloc as the allocator: they install
+    with apk into an empty root that contains only the allowed folders
+    ([`docs/fase-1-base.md`](docs/fase-1-base.md));
+  - the full LLVM toolchain (clang, lld, libc++, compiler-rt): in that root
+    clang searches `/include` and `/lib` by itself and builds C and C++
+    programs that run, with no extra options
+    ([`docs/fase-1-llvm.md`](docs/fase-1-llvm.md)).
+
+  Flang and MLIR were then dropped from the build (H-9). Next: LLVM's own
+  dependencies without `/usr` (zlib-ng, zstd, libffi, libedit, ncurses,
+  libatomic, fortify-headers). Until then the LLVM check copies those
+  libraries from Chimera's build root.
 - **Later phases**, not started: a minimal bootable system with our boot
   services, an audit of `/usr` references across packages, the
   administration stack, configuration conventions, and real-world use. The
@@ -77,6 +85,7 @@ All decisions, with their reasons, are recorded in
 | `tools/tests/` | Tests for the specification (`hier.md`, `hier.toml` and `hier.7` must agree) |
 | `image/check-host.sh` | Checks that a development machine has what the build needs |
 | `image/verifica-musl.sh` | Checks musl and `base-files` after a build |
+| `image/check-llvm.sh` | Checks LLVM after a build: no `/usr` in the packages, clang works in an empty root |
 | `.github/workflows/ci.yml` | CI: lint, tests, man page, shell syntax, `/usr` inventory |
 
 ## Building
@@ -92,12 +101,24 @@ cd -Nonux
 image/check-host.sh
 
 cd cports
+./cbuild keygen
 ./cbuild binary-bootstrap
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/base-files
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/musl
 cd ..
 image/verifica-musl.sh
+
+cd cports
+CBUILD_TARGET_PREFIX=/ ./cbuild -K -r packages-nonux -j 6 pkg main/llvm23
+CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm
+cd ..
+image/check-llvm.sh
 ```
+
+LLVM takes a few hours. Build the `llvm` metapackage only after `llvm23`
+succeeds; if `llvm23` fails, part 4 of
+[`docs/build-wsl2.md`](docs/build-wsl2.md) explains how to resume it without
+starting over.
 
 Without `CBUILD_TARGET_PREFIX`, the fork builds exactly like Chimera.
 
