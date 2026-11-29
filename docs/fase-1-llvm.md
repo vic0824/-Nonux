@@ -29,7 +29,15 @@ identical apart from the order of two configure arguments.
   cmake project that does not get the install directories from cbuild. With
   a `/` prefix, `GNUInstallDirs` puts them under `usr/` (policy CMP0193), so
   the first build shipped `/usr/include/c++/v1` and `/usr/include/unwind.h`.
-  The template now sets each of their directories explicitly.
+  The template now sets each of their directories explicitly. flang-rt,
+  which LLVM 23 adds to the runtimes whenever flang is enabled, has no
+  variable of its own and installs its headers in
+  `${CMAKE_INSTALL_INCLUDEDIR}/flang-rt`: the template passes
+  `CMAKE_INSTALL_INCLUDEDIR=/include` to the runtimes through
+  `RUNTIMES_CMAKE_ARGS`. The cloud build has no flang, so this was found
+  only by the full build on Vic's laptop, which compiled flang, MLIR and
+  LTO and then stopped at packaging on 31 headers in
+  `/usr/include/flang-rt/runtime`.
 - No global links, no move of the runtimes into the default prefix and no
   `-default` subpackages: with a single version they have nothing to do.
   The `llvm` metapackage depends on the versioned subpackages instead
