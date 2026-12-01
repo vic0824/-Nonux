@@ -124,11 +124,11 @@ links do not).
      `-isystem`, both run; the C++ one links `libc++`, `libc++abi` and
      `libunwind` from `/lib`.
 
-   Limit of the check: the libraries that LLVM loads at run time and that
-   are not built without `/usr` yet are copied from the build root into
-   the test root: `libz`, `libzstd`, `libffi`, `libedit`, `libncursesw` and
-   `libatomic`. Their sources are GitHub archives, which the cloud cannot
-   download.
+   Limit of the check at the time: the libraries that LLVM loads at run
+   time were copied from the build root into the test root: `libz`,
+   `libzstd`, `libffi`, `libedit`, `libncursesw` and `libatomic`. Since
+   1 December 2026 they are built without `/usr` and the check installs
+   everything with apk ([`fase-1-deps.md`](fase-1-deps.md)).
 
 ## What is proven and what is not
 
@@ -144,10 +144,8 @@ Not proven yet:
 
 - **scan-build at run time.** The helpers are where the patched scripts
   look for them, but no analysis has been run.
-- **The dependencies of LLVM without `/usr`**: zlib-ng-compat, zstd,
-  libffi8, libedit, ncurses, libatomic-chimera and fortify-headers must be
-  built with `CBUILD_TARGET_PREFIX=/` before a root can be installed with
-  apk alone.
+- ~~The dependencies of LLVM without `/usr`~~: done on 1 December 2026,
+  see [`fase-1-deps.md`](fase-1-deps.md).
 
 ## Build on the laptop
 
@@ -157,9 +155,8 @@ is about half of the full one, which took several hours with LTO.
 
 ## What is left
 
-1. LLVM's run-time dependencies without `/usr` (list above), so that the
-   check can install everything with apk and copy nothing from the build
-   root.
+1. ~~LLVM's run-time dependencies without `/usr`~~: done, see
+   [`fase-1-deps.md`](fase-1-deps.md).
 2. `llvm-bootstrap` stays as in Chimera, in `/usr/lib/llvm-bootstrap` of the
    build root (H-7): it is only used to build, never installed on Nonux.
 3. In cbuild, `cmake.py` still passes `CMAKE_PREFIX_PATH=<sysroot>/usr/lib/llvm<N>`
