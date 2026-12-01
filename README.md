@@ -71,8 +71,8 @@ All decisions, with their reasons, are recorded in
     libatomic, fortify-headers), built in the cloud on 1 December 2026: a
     root with clang, lld and libc++ now installs with apk alone, with
     nothing copied from Chimera
-    ([`docs/fase-1-deps.md`](docs/fase-1-deps.md)). To be confirmed on the
-    laptop.
+    ([`docs/fase-1-deps.md`](docs/fase-1-deps.md)). Confirmed on the
+    laptop the same day.
 - **Later phases**, not started: a minimal bootable system with our boot
   services, an audit of `/usr` references across packages, the
   administration stack, configuration conventions, and real-world use. The
