@@ -1,76 +1,78 @@
-# Fase 1 — `musl` e `base-files` senza `/usr`
+# Phase 1 — `musl` and `base-files` without `/usr`
 
-Primo obiettivo della fase 1 (`fase-0-chiusura.md`, prossimi passi, punto 2):
-`base-files` e `musl` con il layout nuovo, e un "hello world" compilato e
-avviato in una radice senza `/usr`. 28 novembre 2026.
+First goal of phase 1 (`fase-0-chiusura.md`, next steps, point 2):
+`base-files` and `musl` with the new layout, and a "hello world" compiled and
+run in a root without `/usr`. 28 November 2026.
 
-**Stato:** `base-files` e `musl` si compilano con cbuild e si installano con
-apk in una radice vuota; un programma compilato con il clang di cbuild gira lì
-dentro. La build di musl è stata fatta senza mimalloc (vedi sotto), quindi il
-pacchetto definitivo è ancora da costruire.
+**Status:** `base-files` and `musl` build with cbuild and install with apk
+into an empty root; a program compiled with cbuild's clang runs in there. The
+musl build was done without mimalloc (see below), so the final package is
+still to be built.
 
-## Modifiche a cports
+## Changes to cports
 
-Sul branch `nonux` del fork. Con `CBUILD_TARGET_PREFIX` non impostato la build
-resta identica a quella di Chimera.
+On the `nonux` branch of the fork. With `CBUILD_TARGET_PREFIX` unset, the
+build stays identical to Chimera's.
 
-- **Patch solo per Nonux.** cbuild applica anche le patch della cartella
-  `patches-nonux/` del template, dopo quelle di Chimera, ma solo con il
-  prefisso `/`. Serve per le correzioni ai sorgenti che non si possono
-  applicare a una Chimera normale, e che la fase 3 renderà frequenti.
-- **`musl`.** Il prefisso non è più scritto nel template ma viene da cbuild,
-  come per gli altri pacchetti autotools. Senza `/usr` il loader e `libc.so`
-  stanno entrambi in `/lib`, quindi il symlink temporaneo `lib → usr/lib` che
-  Chimera crea durante l'installazione non serve.
-- **Patch `musl/patches-nonux/0001-percorsi-senza-usr.patch`.** Toglie `/usr`,
-  `/sbin`, `/var/run` e `/var/tmp` dai percorsi scritti nel codice di musl:
+- **Nonux-only patches.** cbuild also applies the patches in the template's
+  `patches-nonux/` directory, after Chimera's, but only with the prefix `/`.
+  This is for source fixes that cannot be applied to a normal Chimera, which
+  phase 3 will make frequent.
+- **`musl`.** The prefix is no longer hard-coded in the template but comes
+  from cbuild, as for the other autotools packages. Without `/usr` the loader
+  and `libc.so` both live in `/lib`, so the temporary symlink `lib → usr/lib`
+  that Chimera creates during installation is not needed.
+- **Patch `musl/patches-nonux/0001-percorsi-senza-usr.patch`.** Removes
+  `/usr`, `/sbin`, `/var/run` and `/var/tmp` from the paths hard-coded in
+  musl's source:
 
-  | Punto | Prima | Dopo |
+  | Place | Before | After |
   |-------|-------|------|
-  | Ricerca delle librerie del loader | `/lib:/usr/local/lib:/usr/lib` | `/lib` |
-  | `PATH` predefinito di `execvp` | `/usr/local/bin:/bin:/usr/bin` | `/bin` |
+  | Loader library search | `/lib:/usr/local/lib:/usr/lib` | `/lib` |
+  | Default `PATH` of `execvp` | `/usr/local/bin:/bin:/usr/bin` | `/bin` |
   | `confstr(_CS_PATH)` | `/bin:/usr/bin` | `/bin` |
-  | Fusi orari | `/usr/share/zoneinfo`, `/share/zoneinfo`, `/etc/zoneinfo` | `/share/zoneinfo` |
-  | Locale di musl-locales (patch di Chimera) | `/usr/share/i18n/locales/musl` | `/share/i18n/locales/musl` |
-  | Socket di nscd | `/var/run/nscd/socket` | `/run/nscd/socket` |
+  | Time zones | `/usr/share/zoneinfo`, `/share/zoneinfo`, `/etc/zoneinfo` | `/share/zoneinfo` |
+  | musl-locales locale (Chimera patch) | `/usr/share/i18n/locales/musl` | `/share/i18n/locales/musl` |
+  | nscd socket | `/var/run/nscd/socket` | `/run/nscd/socket` |
   | `<paths.h>` | `/usr/...`, `/sbin`, `/var/run/`, `/var/tmp/` | `/bin`, `/share/man`, `/run/`, `/tmp/` |
 
-- **`base-files`.** Con il prefisso `/` il template usa una funzione separata,
-  così la parte di Chimera resta intatta e non crea conflitti alle
-  sincronizzazioni. La radice contiene solo le cartelle di `hier.md`. Non
-  vengono creati `/usr`, `/media`, `/sbin`, `/lib64` né i symlink
-  `/var/run`, `/var/lock` e `/var/tmp`. I file condivisi con Chimera
-  (`tmpfiles`, `passwd`, `profile`) vengono tradotti durante la build invece
-  di essere copiati, perché una copia divergerebbe a ogni sincronizzazione.
-  Solo `profile.path`, che filtra il `PATH`, è scritto da capo: con una sola
-  cartella per gli eseguibili la sua logica si riduce a garantire `/bin`.
-- **`cbuild.util.layout`.** I template possono importare solo moduli di
-  `cbuild.util`, quindi il layout è esposto anche lì.
-- **`profile.d` in `/etc`** (H-8 in `decisioni.md`). Si aggiunge alle
-  cartelle che cbuild sposta da `/usr/lib` a `/etc`, per lo stesso motivo di
-  D-18.
+- **`base-files`.** With the prefix `/` the template uses a separate
+  function, so Chimera's part stays intact and does not cause conflicts at
+  syncs. The root contains only the directories in `hier.md`. `/usr`,
+  `/media`, `/sbin` and `/lib64` are not created, nor are the symlinks
+  `/var/run`, `/var/lock` and `/var/tmp`. The files shared with Chimera
+  (`tmpfiles`, `passwd`, `profile`) are translated during the build instead
+  of being copied, because a copy would diverge at every sync. Only
+  `profile.path`, which filters the `PATH`, is written from scratch: with a
+  single directory for executables its logic comes down to ensuring `/bin`.
+- **`cbuild.util.layout`.** Templates can only import modules from
+  `cbuild.util`, so the layout is exposed there too.
+- **`profile.d` in `/etc`** (H-8 in `decisioni.md`). It is added to the
+  directories that cbuild moves from `/usr/lib` to `/etc`, for the same
+  reason as D-18.
 
-## Prova con cbuild
+## Test with cbuild
 
-Ambiente: bldroot Chimera standard (`cbuild binary-bootstrap`), x86_64, utente
-non root, `CBUILD_TARGET_PREFIX=/`.
+Environment: standard Chimera bldroot (`cbuild binary-bootstrap`), x86_64,
+non-root user, `CBUILD_TARGET_PREFIX=/`.
 
-1. **`base-files`**: si compila. Senza `CBUILD_TARGET_PREFIX` l'elenco dei
-   file è identico a quello del template di Chimera (58 voci).
-2. **`musl` 1.2.6**: si compila e la nostra patch si applica dopo quelle di
-   Chimera. Il sorgente di mimalloc sta su GitHub, e il proxy di questo
-   ambiente blocca i download dai repository fuori dal progetto. Per la prova
-   il template è stato modificato solo in locale: allocatore `mallocng` di
-   musl invece di mimalloc, e messe da parte le due patch di Chimera che
-   toccano mimalloc. Il layout non dipende dall'allocatore.
-3. **Installazione**: `apk --root <radice> --initdb add base-files musl
-   musl-devel` dal repository locale. La radice contiene solo `bin boot dev etc
-   home include lib mnt proc root run share sys tmp var`, senza symlink nella
-   radice. In `/etc`, `/share`, `/bin` e nella `libc.so` non c'è nessun
-   percorso vietato, a parte `profile.path`, che li nomina per toglierli dal
-   `PATH`.
-4. **Hello world**: un programma e una libreria condivisa compilati con il
-   clang 23 di cbuild (`--sysroot=<radice>`), eseguiti con `chroot`:
+1. **`base-files`**: builds. Without `CBUILD_TARGET_PREFIX` the file list is
+   identical to that of Chimera's template (58 entries).
+2. **`musl` 1.2.6**: builds, and our patch applies after Chimera's. The
+   mimalloc source is on GitHub, and this environment's proxy blocks
+   downloads from repositories outside the project. For the test the
+   template was changed only locally: musl's `mallocng` allocator instead of
+   mimalloc, with the two Chimera patches that touch mimalloc set aside. The
+   layout does not depend on the allocator.
+3. **Installation**: `apk --root <root> --initdb add base-files musl
+   musl-devel` from the local repository. The root contains only `bin boot
+   dev etc home include lib mnt proc root run share sys tmp var`, with no
+   symlinks in the root. In `/etc`, `/share`, `/bin` and in `libc.so` there
+   is no forbidden path, except in `profile.path`, which names them to remove
+   them from the `PATH`.
+4. **Hello world**: a program and a shared library compiled with cbuild's
+   clang 23 (`--sysroot=<root>`), run with `chroot` (the program prints in
+   Italian):
 
    ```
    ciao da Nonux
@@ -78,35 +80,36 @@ non root, `CBUILD_TARGET_PREFIX=/`.
    libsaluto.so trovata in /lib
    ```
 
-   `ldd` risolve `libsaluto.so` e `libc.so` in `/lib`, `getconf PATH` dà
-   `/bin`.
+   `ldd` resolves `libsaluto.so` and `libc.so` in `/lib`, `getconf PATH`
+   gives `/bin`.
 
-### Cosa è emerso
+### What came out
 
-- **clang cerca gli header solo in `<sysroot>/usr/include`.** Con la radice
-  Nonux non trova nemmeno `stdc-predef.h`; per la prova si è passato
-  `-isystem <radice>/include`. Conferma il punto della nota tecnica (§5): il
-  template di LLVM va configurato con `-DC_INCLUDE_DIRS=/include`.
-- **clang di Chimera aggiunge sempre `-latomic`** (patch 0019 di Chimera,
-  con `--as-needed`). Nella radice di prova non c'era, ed è bastato un
-  archivio vuoto; nel sistema vero arriva con `libatomic-chimera`.
-- **cbuild scarica i sorgenti con i certificati del bldroot**, non con quelli
-  della macchina. Dietro un proxy che ispeziona il traffico (come l'ambiente
-  cloud) i download falliscono anche dai server consentiti: va previsto se si
-  automatizzano le build in CI.
+- **clang looks for headers only in `<sysroot>/usr/include`.** With the
+  Nonux root it does not even find `stdc-predef.h`; for the test
+  `-isystem <root>/include` was passed. This confirms the point in the
+  technical note (§5): the LLVM template must be configured with
+  `-DC_INCLUDE_DIRS=/include`.
+- **Chimera's clang always adds `-latomic`** (Chimera patch 0019, with
+  `--as-needed`). It was missing in the test root, and an empty archive was
+  enough; in the real system it comes with `libatomic-chimera`.
+- **cbuild downloads sources with the bldroot's certificates**, not the
+  machine's. Behind a proxy that inspects traffic (like the cloud
+  environment) downloads fail even from allowed servers: this must be
+  accounted for if builds are automated in CI.
 
-## Cosa resta
+## What remains
 
-1. **musl con mimalloc**, cioè il pacchetto vero, sulla macchina personale o
-   con i sorgenti di mimalloc messi a mano in `sources/musl-1.2.6/`.
-   Procedura per Windows con WSL2 e script di verifica: `build-wsl2.md` e
+1. **musl with mimalloc**, that is the real package, on the personal machine
+   or with the mimalloc sources placed by hand in `sources/musl-1.2.6/`.
+   Procedure for Windows with WSL2 and check script: `build-wsl2.md` and
    `image/verifica-musl.sh`.
-2. **clang che cerca in `/include`**: modifica al template di `llvm23`. È il
-   pezzo successivo della fase 1, con LLVM in una sola versione (H-7).
-3. **Lint di `base-files`.** cbuild non controlla questo pacchetto; serve un
-   controllo che confronti la sua radice con `hier.toml`. È il primo pezzo di
+2. **clang looking in `/include`**: a change to the `llvm23` template. It is
+   the next piece of phase 1, with a single LLVM version (H-7).
+3. **Lint of `base-files`.** cbuild does not check this package; a check is
+   needed that compares its root with `hier.toml`. It is the first piece of
    `tools/path-audit/`.
-4. Punti di `base-files` da confermare, lasciati come in Chimera:
-   `/var/mail` con il symlink `/var/spool/mail`, `/var/www`, e i symlink in
-   `/etc` (`os-release`, `profile`, `protocols`, `services`) verso `/lib` e
-   `/share`. Nessuno punta a un percorso vietato.
+4. `base-files` points to confirm, left as in Chimera: `/var/mail` with the
+   symlink `/var/spool/mail`, `/var/www`, and the symlinks in `/etc`
+   (`os-release`, `profile`, `protocols`, `services`) to `/lib` and
+   `/share`. None of them points to a forbidden path.
