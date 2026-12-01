@@ -66,10 +66,13 @@ All decisions, with their reasons, are recorded in
     programs that run, with no extra options
     ([`docs/fase-1-llvm.md`](docs/fase-1-llvm.md)).
 
-  Flang and MLIR were then dropped from the build (H-9). Next: LLVM's own
-  dependencies without `/usr` (zlib-ng, zstd, libffi, libedit, ncurses,
-  libatomic, fortify-headers). Until then the LLVM check copies those
-  libraries from Chimera's build root.
+  Flang and MLIR were then dropped from the build (H-9).
+  - LLVM's own dependencies (zlib-ng, zstd, libffi, libedit, ncurses,
+    libatomic, fortify-headers), built in the cloud on 1 December 2026: a
+    root with clang, lld and libc++ now installs with apk alone, with
+    nothing copied from Chimera
+    ([`docs/fase-1-deps.md`](docs/fase-1-deps.md)). To be confirmed on the
+    laptop.
 - **Later phases**, not started: a minimal bootable system with our boot
   services, an audit of `/usr` references across packages, the
   administration stack, configuration conventions, and real-world use. The
@@ -85,7 +88,7 @@ All decisions, with their reasons, are recorded in
 | `tools/tests/` | Tests for the specification (`hier.md`, `hier.toml` and `hier.7` must agree) |
 | `image/check-host.sh` | Checks that a development machine has what the build needs |
 | `image/verifica-musl.sh` | Checks musl and `base-files` after a build |
-| `image/check-llvm.sh` | Checks LLVM after a build: no `/usr` in the packages, clang works in an empty root |
+| `image/check-llvm.sh` | Checks LLVM and its dependencies after a build: no `/usr` in the packages, clang works in a root installed with apk alone |
 | `.github/workflows/ci.yml` | CI: lint, tests, man page, shell syntax, `/usr` inventory |
 
 ## Building
@@ -111,6 +114,10 @@ image/verifica-musl.sh
 cd cports
 CBUILD_TARGET_PREFIX=/ ./cbuild -K -r packages-nonux -j 6 pkg main/llvm23
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm
+for p in fortify-headers libatomic-chimera zlib-ng-compat ncurses libedit \
+         libffi8 zstd; do
+    CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/$p
+done
 cd ..
 image/check-llvm.sh
 ```

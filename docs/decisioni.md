@@ -405,3 +405,22 @@ Details and test: [`fase-1-llvm.md`](fase-1-llvm.md).
 - **scan-build helpers in `/lib/clang-analyzer/`**, as D-6 asks for a
   package's internal executables, instead of loose in `/lib`.
 
+
+### Build root without Nonux packages (1 December 2026)
+
+Until phase 3 the build root is Chimera's, with `/usr`, and cbuild only
+changes the layout of the packages it produces. With
+`CBUILD_TARGET_PREFIX=/` the build root therefore takes its packages,
+build dependencies included, from Chimera's remote repositories only, never
+from `packages-nonux`.
+
+- **Why:** a Nonux package installed into the build root puts its headers in
+  `/include` and its `.pc` files in `/lib/pkgconfig`, where the build root's
+  clang and pkg-config do not look. It happened with `ncurses-devel` while
+  building `libedit`, and would have broken the next `llvm23` build.
+- **Consequence:** a Nonux build can only depend on packages that Chimera
+  also publishes, at the same version. A missing one stops the build with
+  an error. While Nonux packages are Chimera's with another layout this is
+  always true.
+- **Until when:** phase 3, when the build root itself has no `/usr` and
+  can use Nonux packages. Details: [`fase-1-deps.md`](fase-1-deps.md).

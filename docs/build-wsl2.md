@@ -352,18 +352,38 @@ rm -f ./*__prepkg_done ./llvm23__install_done ./llvm23__build_done \
 
 Only the parts touched by the new options are compiled again.
 
-### 16. Check
+### 16. Build LLVM's dependencies
+
+The libraries that LLVM loads at run time, plus `libatomic-chimera` and
+`fortify-headers`, which clang uses to build programs. A few minutes in
+all ([`fase-1-deps.md`](fase-1-deps.md)):
+
+```
+cd ~/-Nonux/cports
+for p in fortify-headers libatomic-chimera zlib-ng-compat ncurses libedit \
+         libffi8 zstd; do
+    CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/$p || break
+done
+```
+
+While building `ncurses`, the last patch in the list must be
+`patching: 0001-system-include-directory-is-include.patch`. `llvm23` does
+not need to be built again for this: the change to cbuild only affects
+which packages go into the build environment.
+
+### 17. Check
 
 ```
 cd ~/-Nonux
 image/check-llvm.sh
 ```
 
-The script checks that the LLVM packages contain no `/usr`, installs them
-in an empty root (`~/.cache/nonux/radice-llvm`, not in `/tmp`, which WSL
-keeps in a RAM disk of a few GB), and compiles and runs a C and a C++
-program there with clang, without any option. It asks for the password for
-`sudo`. Expected end:
+The script checks that the packages contain no `/usr`, installs LLVM and
+its dependencies with apk alone in an empty root
+(`~/.cache/nonux/radice-llvm`, not in `/tmp`, which WSL keeps in a RAM disk
+of a few GB), checks that every library the programs need is there, and
+compiles and runs a C and a C++ program with clang, without any option. It
+asks for the password for `sudo`. Expected end:
 
 ```
 == 4. clang search paths, with no options (expected: /include, nothing under /usr)
@@ -379,10 +399,8 @@ C++: ciao da Nonux
 == All good.
 ```
 
-Step 3 of the script lists a few libraries copied from Chimera's build
-environment (zlib, zstd and others): that is expected, they are not yet
-built without `/usr`. If you see `== All good.`, **tell me in the thread**,
-together with how long step 15 took.
+Nothing is copied from Chimera's build environment any more. If you see
+`== All good.`, **tell me in the thread**.
 
 ## If something goes wrong
 

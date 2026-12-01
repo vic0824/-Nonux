@@ -1,23 +1,21 @@
 #!/bin/sh
 # Check of LLVM without /usr (Nonux phase 1, docs/fase-1-llvm.md).
 #
-# Run it as a normal user, after these builds in the cports directory:
-#   CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/base-files
-#   CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/musl
-#   CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm23
+# Run it as a normal user, after these builds in the cports directory
+# (each one as CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>):
+#   base-files musl fortify-headers libatomic-chimera zlib-ng-compat
+#   ncurses libedit libffi8 zstd llvm23
 # Usage: image/check-llvm.sh [CPORTS_DIR]
 # (default: the cports submodule next to this directory).
 # sudo is used only to install into the test root with apk.
 #
-# Limit: the libraries that the LLVM tools load at run time and that are not
-# built without /usr yet (zlib, zstd, libffi, libedit, ncurses, libatomic)
-# are copied from the Chimera build root. Step 3 lists them.
+# Everything in the test root comes from packages-nonux, installed with apk:
+# nothing is copied from the Chimera build root (docs/fase-1-deps.md).
 set -eu
 
 CPORTS="$(cd "${1:-$(dirname "$0")/../cports}" && pwd)"
 REPO="$CPORTS/packages-nonux/main"
 ARCH=x86_64
-BLDROOT="$CPORTS/bldroot"
 # Not in /tmp: on WSL it is a small tmpfs, and the root takes a few GB.
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nonux"
 mkdir -p "$CACHE"
@@ -28,13 +26,18 @@ APK="$(command -v "${CBUILD_APK_PATH:-apk}")"
 PKGS="$REPO/$ARCH"
 FORBIDDEN='usr sbin lib64 lib32 libexec opt media srv'
 
-[ -d "$PKGS" ] || { echo "Missing $PKGS: run the three builds first."; exit 1; }
-[ -d "$BLDROOT/usr/lib" ] || { echo "Missing $BLDROOT: run ./cbuild binary-bootstrap first."; exit 1; }
-ls "$PKGS"/llvm23-clang-[0-9]*.apk >/dev/null 2>&1 || { echo "Missing llvm23 packages in $PKGS."; exit 1; }
+# LLVM, its run-time dependencies and what clang needs to build programs
+DEPS='fortify-headers libatomic-chimera zlib-ng-compat ncurses libedit libffi8 zstd'
 
-echo "== 1. Contents of the llvm23 packages (expected: no forbidden directory)"
+[ -d "$PKGS" ] || { echo "Missing $PKGS: run the builds first."; exit 1; }
+for n in base-files musl llvm23-clang $DEPS; do
+    ls "$PKGS/$n"-[0-9]*.apk >/dev/null 2>&1 || {
+        echo "Missing $n in $PKGS: build it first (see the top of this script)."; exit 1; }
+done
+
+echo "== 1. Contents of the packages (expected: no forbidden directory)"
 fail=0
-for p in "$PKGS"/llvm*.apk; do
+for p in "$PKGS"/*.apk; do
     case "$p" in *-dbg-[0-9]*) continue ;; esac
     d="$WORK/pkg/$(basename "$p" .apk)"
     mkdir -p "$d"
@@ -55,47 +58,34 @@ done
 echo "   top-level directories used:"
 for d in "$WORK"/pkg/*; do ls "$d"; done | sort -u | tr '\n' ' '; echo
 
-echo "== 2. Installation into an empty root: $ROOT"
+echo "== 2. Installation into an empty root with apk alone: $ROOT"
 sudo rm -rf "$ROOT"
 sudo mkdir -p "$ROOT"
+# only the local repository: a dependency missing there makes apk fail
 sudo "$APK" --root "$ROOT" --initdb --allow-untrusted --no-network \
-    --repository "$REPO" --arch "$ARCH" add base-files musl musl-devel >/dev/null
-# the LLVM packages are extracted without their dependencies (step 3)
-for n in llvm23 llvm23-libs llvm23-binutils llvm23-clang llvm23-clang-libs \
-         llvm23-clang-cpp-libs llvm23-clang-rt-devel llvm23-lld \
-         llvm23-runtimes llvm23-runtimes-base-devel llvm23-runtimes-devel; do
-    sudo "$APK" extract --allow-untrusted --destination "$ROOT" \
-        "$PKGS/$n"-[0-9]*.apk >/dev/null
-done
+    --repository "$REPO" --arch "$ARCH" add base-files musl musl-devel \
+    llvm23 llvm23-binutils llvm23-clang llvm23-clang-rt-devel llvm23-lld \
+    llvm23-runtimes llvm23-runtimes-devel libatomic-chimera-devel >"$WORK/apk.txt" 2>&1 || {
+    echo "ERROR: apk could not install the packages:"; cat "$WORK/apk.txt"; exit 1; }
+grep -o 'Installing [^ ]*' "$WORK/apk.txt" | cut -d' ' -f2 | sort | tr '\n' ' '; echo
 ls "$ROOT" | tr '\n' ' '; echo
 # mount point for the work directory: the root belongs to root, so bwrap
 # run as a normal user cannot create it
 sudo mkdir -p "$ROOT/w"
 
-echo "== 3. Libraries copied from the Chimera build root (not built without /usr yet)"
+echo "== 3. Libraries the programs need (expected: all in /lib of the root)"
 needed() {
     for f in "$ROOT"/bin/* "$ROOT"/lib/*.so*; do
         [ -f "$f" ] || continue
         readelf -d "$f" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'
     done | sort -u
 }
-changed=1
-while [ "$changed" = 1 ]; do
-    changed=0
-    for lib in $(needed); do
-        [ -e "$ROOT/lib/$lib" ] && continue
-        if [ -e "$BLDROOT/usr/lib/$lib" ]; then
-            sudo cp -L "$BLDROOT/usr/lib/$lib" "$ROOT/lib/$lib"
-            echo "   $lib"; changed=1
-        else
-            echo "ERROR: $lib not found anywhere"; exit 1
-        fi
-    done
+for lib in $(needed); do
+    [ -e "$ROOT/lib/$lib" ] || { echo "ERROR: $lib is not in $ROOT/lib"; exit 1; }
 done
+needed | tr '\n' ' '; echo
 # clang always adds -latomic (Chimera patch 0019)
-for f in "$BLDROOT"/usr/lib/libatomic.*; do
-    sudo cp -P "$f" "$ROOT/lib/"; echo "   $(basename "$f")"
-done
+[ -e "$ROOT/lib/libatomic.so" ] || { echo "ERROR: libatomic.so missing"; exit 1; }
 
 run() {
     bwrap --bind "$ROOT" / --bind "$WORK" /w --dev /dev --proc /proc \
