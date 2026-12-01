@@ -17,8 +17,10 @@ personal project: there is no installable image yet.
   read from one place only.
 - **Lean and easy to audit.** musl, a single LLVM toolchain, mimalloc and
   boot services that call programs directly mean fewer moving parts and less
-  to inspect. It suits small servers, appliances and dedicated x86_64
-  machines.
+  to inspect. Less code installed and running also means a smaller attack
+  surface, although Nonux adds no special hardening of its own and leaves
+  out disk encryption (D-19). It suits small servers, appliances and
+  dedicated x86_64 machines.
 - **A good place to learn.** You can see how a Linux system fits together
   without decades of layers on top.
 
