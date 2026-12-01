@@ -7,6 +7,41 @@ Nonux is built on [Chimera Linux](https://chimera-linux.org) (musl, clang,
 apk, dinit, BSD userland) and targets x86_64 PCs. It is an early-stage
 personal project: there is no installable image yet.
 
+## Why Nonux?
+
+**For users**
+
+- **A system you can hold in your head.** One folder per kind of file and
+  very few system scripts: there is no `/usr` versus `/`, `bin` versus
+  `sbin` or `lib` versus `lib64` history to memorize, and configuration is
+  read from one place only.
+- **Lean and easy to audit.** musl, a single LLVM toolchain, mimalloc and
+  boot services that call programs directly mean fewer moving parts and less
+  to inspect. It suits small servers, appliances and dedicated x86_64
+  machines.
+- **A good place to learn.** You can see how a Linux system fits together
+  without decades of layers on top.
+
+**For the wider community**
+
+- **Proof that the layout can change.** GoboLinux and the `/usr` merge each
+  questioned part of the traditional hierarchy. Nonux goes further, with no
+  `/usr` at all, and documents what breaks along the way.
+- **Fixes that can go upstream.** A program that hardcodes `/usr` is a
+  portability bug. Our patches carry a header saying whether they can be
+  proposed upstream, so software becomes easier to relocate for everyone.
+- **A reference for small distributions.** The decision log and the build
+  guides record each choice with its reasons, ready to reuse.
+
+**The trade-offs, plainly**
+
+Software built for mainstream distributions, such as proprietary apps and
+many games, expects `/usr` and glibc, and will not run here: Nonux has no
+compatibility symlinks by design. The package set will stay small, and
+every sync with Chimera means carrying patches. Nonux is not meant to
+replace Debian or Fedora for most people. It is for those who value
+simplicity and clarity over compatibility.
+
 ## The layout
 
 There is no `/usr`. Everything is installed with prefix `/`:
