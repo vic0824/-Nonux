@@ -8,8 +8,9 @@ two packages that clang needs to build programs, built with
 **Status:** all seven build and package in the cloud with no `/usr`, and
 a root with base-files, musl, LLVM and these packages installs with apk
 from `packages-nonux` alone. In that root clang builds and runs C and C++
-programs, now also finding the fortify headers in `/include/fortify`. To be
-confirmed on Vic's laptop.
+programs, now also finding the fortify headers in `/include/fortify`.
+Confirmed on Vic's laptop the same evening: `image/check-llvm.sh` ends with
+"All good", run as a normal user.
 
 ## The packages
 
@@ -133,8 +134,8 @@ Environment: standard Chimera build root, x86_64, 4 cores, non-root user.
 
 ## What is left
 
-1. The same check on Vic's laptop: [`build-wsl2.md`](build-wsl2.md), part 4,
-   step 16.
+1. ~~The same check on Vic's laptop~~: done on 1 December 2026, with the
+   llvm23 package already there from the earlier laptop build.
 2. The other packages that a root needs to be useful (a shell, coreutils,
    apk itself) are phase 2 and 3 work.
 3. The build root itself without `/usr` (phase 3): then cbuild can install
