@@ -35,6 +35,21 @@ personal project: there is no installable image yet.
 - **A reference for small distributions.** The decision log and the build
   guides record each choice with its reasons, ready to reuse.
 
+**Where all those folders came from**
+
+The split is an accident of 1970s hardware. Around 1971 Ken Thompson and
+Dennis Ritchie's PDP-11 kept the system on a small, fast disk, and users'
+home directories under `/usr` on a bigger, slower one ([Ritchie's 1972
+notes](https://www.nokia.com/bell-labs/about/dennis-m-ritchie/notes.html)).
+When the system outgrew the first disk, it spilled onto the second: `/usr`
+gained its own `bin` and `lib`, home directories later moved to `/home`,
+and `/bin` versus
+`/usr/bin` stayed for half a century
+([Rob Landley's account](https://lists.busybox.net/pipermail/busybox/2010-December/074114.html)).
+`/sbin` came later, around 1989 with System V Release 4, mostly to move
+programs out of `/etc`. Disks are no longer that small, so Nonux keeps one
+folder per kind of file.
+
 **The trade-offs, plainly**
 
 Software built for mainstream distributions, such as proprietary apps and
