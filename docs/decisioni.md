@@ -4,6 +4,7 @@ Each decision has a status:
 
 - **Proposed** — written recommendation, awaiting confirmation by Vittorio.
 - **Taken** — confirmed; it changes only through a new entry that replaces it.
+- **Rejected** — considered and turned down; the entry keeps the reasons.
 
 Decisions D-1…D-7 are already taken in the project plan (§3.1) and are not
 repeated here.
@@ -26,6 +27,10 @@ repeated here.
 | H-4 | Cross-compilers not packaged | taken |
 | H-5 | Service homes in `/var/lib/<service>` | taken |
 | H-6 | Licences in `/share/licenses/<package>` | taken |
+| D-23 | QEMU boot test in CI that fails on any `/usr` access | taken, phase 3 |
+| D-24 | Read-only root, one writable mount for changing state | rejected |
+| D-25 | Published measurements: image size, boot time, idle RAM | taken, phase 3 |
+| D-26 | Adversarial review of risky patches | taken |
 
 Reference data: [`nota-cports.md`](nota-cports.md) and
 [`prova-fattibilita.md`](prova-fattibilita.md).
@@ -424,3 +429,139 @@ from `packages-nonux`.
   always true.
 - **Until when:** phase 3, when the build root itself has no `/usr` and
   can use Nonux packages. Details: [`fase-1-deps.md`](fase-1-deps.md).
+
+---
+
+## Proposals from the VibeOS comparison (4 December 2026)
+
+Four ideas taken from [VibeOS](https://github.com/DimitriFourny/vibeOS), a
+from-scratch Rust OS for arm64 that is also built by Claude agents from a
+`CLAUDE.md` contract. They are **proposed**: each is discussed on its own,
+its pros and cons are recorded here, and Vittorio decides whether it goes
+into the plan.
+
+### D-23 — QEMU boot test in CI
+
+**Status:** taken, for phase 3 (Vittorio, 4 December 2026).
+
+**Idea:** once there is a bootable image, CI boots it headless in QEMU
+(x86_64) and fails if boot does not reach a known point, or if anything
+tries to open a path under a forbidden directory (`/usr`, `/sbin`, `/lib64`,
+...). VibeOS treats a change as done only when `cargo xtask test` boots the
+system and passes.
+
+**Pros**
+- It sees what the static inventory cannot: paths compiled into binaries,
+  `dlopen` paths, the kernel's own defaults (`/sbin/modprobe`).
+- It enforces the "no compatibility symlinks" rule mechanically.
+- It catches `/usr` paths that a Chimera sync brings back, on the next run.
+- It is cheap: the repository is public and GitHub's Linux runners have KVM.
+
+**Cons**
+- It needs a bootable image, which does not exist before phase 2.
+- CI cannot build the image (LLVM alone takes hours): it must download
+  packages built elsewhere, so an apk repository has to be published.
+- It covers only what runs at boot, plus any smoke commands we add.
+- A missing `/usr` only gives `ENOENT`, which programs often ignore: the
+  image needs a small tracer that logs lookups under forbidden paths. It is
+  code to maintain, and boot tests can be flaky.
+
+**Decision:** yes, in phase 3. Phase 2 is checked by hand on the laptop. The
+CI test comes in phase 3, together with the build root without `/usr` and a
+published package repository: first "boots to a login prompt", then the
+forbidden-path tracer.
+
+### D-24 — Read-only root with one writable mount
+
+**Status:** rejected (Vittorio, 4 December 2026).
+
+**Idea:** the system (`/bin`, `/lib`, `/include`, `/share`) is mounted
+read-only, and all changing state lives under a single writable place.
+VibeOS has a read-only image at `/` and everything that changes under
+`/data` (`/data/etc`, `/data/tmp`). For Nonux it interacts with D-21, D-22,
+H-5 and with where `/etc`, `/var` and `/home` live.
+
+VibeOS's form cannot be copied: changing configuration in `/data/etc` next
+to defaults in `/etc` is the cascade D-18 forbids, and without an initramfs
+(D-22) `/etc` must stay on the root, because dinit reads it first. For Nonux
+it would mean a root mounted read-only after boot, with `/var` and `/home`
+writable and `/tmp` in RAM.
+
+**Pros**
+- System files cannot be changed by accident or by a misbehaving program
+  (not real security: root can remount).
+- A root that is never written survives power cuts without repair.
+- Programs that write caches into `/lib` or `/share` fail at once, which
+  exposes layout bugs.
+- It fits the appliances and small servers the README names.
+
+**Cons**
+- Many programs write to `/etc` at run time (`resolv.conf`, `machine-id`,
+  `adjtime`, `passwd` and `shadow`, apk's `world`): each needs a fix or a
+  move to `/run`.
+- Every configuration edit and `apk upgrade` needs a remount.
+- Without snapshots (D-21) it gives none of the atomic updates that
+  immutable distributions get from it.
+
+**Decision:** no, neither as default nor as an optional mode. The root stays
+writable like any Linux system.
+
+### D-25 — Published measurements
+
+**Status:** taken, for phase 3 (Vittorio, 4 December 2026).
+
+**Idea:** the README carries a small table measured on each release: image
+size, number of packages, time from kernel to login, RAM in use when idle,
+lines of shell run at boot. VibeOS publishes such a table to back its
+"light and fast" claim. The last measure is ours: it checks the "minimal
+system scripts" goal directly.
+
+**Pros**
+- It backs the README's "lean" claim with facts.
+- It catches regressions: a sync that grows the image or adds a boot script
+  moves a number.
+- It is almost free with D-23: the same QEMU boot gives boot time and RAM.
+
+**Cons**
+- Nothing to measure before the phase 2 image.
+- QEMU is not real hardware and CI runners are noisy: the table must say how
+  it was measured and use ranges, not exact milliseconds.
+- Numbers written by hand go stale; they must come from a script.
+- They invite unfair comparisons (VibeOS is not Linux).
+
+**Decision:** yes, automated in phase 3. The D-23 CI run measures the image
+and updates the table in the README, with a plain Chimera image measured the
+same way for comparison.
+
+### D-26 — Adversarial review of risky patches
+
+**Status:** taken, from now on (Vittorio, 4 December 2026).
+
+**Idea:** changes to core packages (musl, clang's search paths, cbuild's
+prefix handling, boot services) get a second, independent review whose
+only goal is to break them with tests, and its findings go back to the
+author before merging. VibeOS did this for the scheduler, memory,
+cryptography, TLS and SSH.
+
+**Pros**
+- These bugs fail silently: `-DC_INCLUDE_DIRS` compiled hello world but
+  skipped the fortify headers and musl's header order (see "H-7 in
+  practice"). A reviewer who tries to break the change looks for exactly
+  this.
+- Vittorio does not have to read clang C++ patches line by line: the tests
+  are the evidence.
+- Findings become lasting checks in `check-llvm.sh`, `verifica-musl.sh` and
+  later the D-23 run.
+- Limited to a short list of areas, so most PRs are not slowed down.
+
+**Cons**
+- Extra time and tokens: one more review run per risky PR.
+- The reviewer cannot always run what it attacks (an LLVM rebuild takes
+  hours): for the toolchain it is mostly reading plus small tests on built
+  packages, or tests on the laptop.
+- A second Claude shares blind spots with the first: it is not a human
+  audit.
+- The list needs discipline, or the cost grows with it.
+
+**Decision:** yes, from now on. The risky areas and the rule are in
+`CLAUDE.md` ("Risky changes").

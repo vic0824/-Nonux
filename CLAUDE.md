@@ -45,6 +45,26 @@ The directories foreseen by the plan and not yet created
 they have content. The CI lives in `.github/workflows/` instead of `ci/`,
 because that is where GitHub Actions looks for it.
 
+## Risky changes (D-26)
+
+A change in one of these areas gets an adversarial review before its PR is
+marked ready:
+
+- musl and other libc patches;
+- clang's and the linker's search paths (the `llvm` templates and their
+  patches);
+- cbuild's prefix handling (`CBUILD_TARGET_PREFIX`, path translation);
+- boot services in `services/`;
+- the check scripts in `image/` and the tests in `tools/tests/`.
+
+A second, independent agent (a subagent or a separate thread; this rule
+allows it) tries to break the change with tests and edge cases, without
+fixing it. Its findings go back to the author; real ones are fixed and
+turned into checks, and the PR says what was tried. When the change cannot
+be built in the cloud, the review reads the code and tests the built
+packages, or lists the tests to run on Vic's laptop. Do not extend the list
+without a new entry in `docs/decisioni.md`.
+
 ## Commands
 
 ```
