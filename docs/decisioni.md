@@ -4,6 +4,7 @@ Each decision has a status:
 
 - **Proposed** — written recommendation, awaiting confirmation by Vittorio.
 - **Taken** — confirmed; it changes only through a new entry that replaces it.
+- **Rejected** — considered and turned down; the entry keeps the reasons.
 
 Decisions D-1…D-7 are already taken in the project plan (§3.1) and are not
 repeated here.
@@ -27,7 +28,7 @@ repeated here.
 | H-5 | Service homes in `/var/lib/<service>` | taken |
 | H-6 | Licences in `/share/licenses/<package>` | taken |
 | D-23 | QEMU boot test in CI that fails on any `/usr` access | taken, phase 3 |
-| D-24 | Read-only root, one writable mount for changing state | proposed |
+| D-24 | Read-only root, one writable mount for changing state | rejected |
 | D-25 | Published measurements: image size, boot time, idle RAM | proposed |
 | D-26 | Adversarial review of risky patches | proposed |
 
@@ -472,7 +473,7 @@ forbidden-path tracer.
 
 ### D-24 — Read-only root with one writable mount
 
-**Status:** proposed.
+**Status:** rejected (Vittorio, 4 December 2026).
 
 **Idea:** the system (`/bin`, `/lib`, `/include`, `/share`) is mounted
 read-only, and all changing state lives under a single writable place.
@@ -480,7 +481,30 @@ VibeOS has a read-only image at `/` and everything that changes under
 `/data` (`/data/etc`, `/data/tmp`). For Nonux it interacts with D-21, D-22,
 H-5 and with where `/etc`, `/var` and `/home` live.
 
-**Pros and cons:** to be filled in during the discussion.
+VibeOS's form cannot be copied: changing configuration in `/data/etc` next
+to defaults in `/etc` is the cascade D-18 forbids, and without an initramfs
+(D-22) `/etc` must stay on the root, because dinit reads it first. For Nonux
+it would mean a root mounted read-only after boot, with `/var` and `/home`
+writable and `/tmp` in RAM.
+
+**Pros**
+- System files cannot be changed by accident or by a misbehaving program
+  (not real security: root can remount).
+- A root that is never written survives power cuts without repair.
+- Programs that write caches into `/lib` or `/share` fail at once, which
+  exposes layout bugs.
+- It fits the appliances and small servers the README names.
+
+**Cons**
+- Many programs write to `/etc` at run time (`resolv.conf`, `machine-id`,
+  `adjtime`, `passwd` and `shadow`, apk's `world`): each needs a fix or a
+  move to `/run`.
+- Every configuration edit and `apk upgrade` needs a remount.
+- Without snapshots (D-21) it gives none of the atomic updates that
+  immutable distributions get from it.
+
+**Decision:** no, neither as default nor as an optional mode. The root stays
+writable like any Linux system.
 
 ### D-25 — Published measurements
 
