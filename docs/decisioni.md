@@ -30,7 +30,7 @@ repeated here.
 | D-23 | QEMU boot test in CI that fails on any `/usr` access | taken, phase 3 |
 | D-24 | Read-only root, one writable mount for changing state | rejected |
 | D-25 | Published measurements: image size, boot time, idle RAM | taken, phase 3 |
-| D-26 | Adversarial review of risky patches | proposed |
+| D-26 | Adversarial review of risky patches | taken |
 
 Reference data: [`nota-cports.md`](nota-cports.md) and
 [`prova-fattibilita.md`](prova-fattibilita.md).
@@ -535,7 +535,7 @@ same way for comparison.
 
 ### D-26 — Adversarial review of risky patches
 
-**Status:** proposed.
+**Status:** taken, from now on (Vittorio, 4 December 2026).
 
 **Idea:** changes to core packages (musl, clang's search paths, cbuild's
 prefix handling, boot services) get a second, independent review whose
@@ -543,4 +543,25 @@ only goal is to break them with tests, and its findings go back to the
 author before merging. VibeOS did this for the scheduler, memory,
 cryptography, TLS and SSH.
 
-**Pros and cons:** to be filled in during the discussion.
+**Pros**
+- These bugs fail silently: `-DC_INCLUDE_DIRS` compiled hello world but
+  skipped the fortify headers and musl's header order (see "H-7 in
+  practice"). A reviewer who tries to break the change looks for exactly
+  this.
+- Vittorio does not have to read clang C++ patches line by line: the tests
+  are the evidence.
+- Findings become lasting checks in `check-llvm.sh`, `verifica-musl.sh` and
+  later the D-23 run.
+- Limited to a short list of areas, so most PRs are not slowed down.
+
+**Cons**
+- Extra time and tokens: one more review run per risky PR.
+- The reviewer cannot always run what it attacks (an LLVM rebuild takes
+  hours): for the toolchain it is mostly reading plus small tests on built
+  packages, or tests on the laptop.
+- A second Claude shares blind spots with the first: it is not a human
+  audit.
+- The list needs discipline, or the cost grows with it.
+
+**Decision:** yes, from now on. The risky areas and the rule are in
+`CLAUDE.md` ("Risky changes").
