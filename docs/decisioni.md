@@ -29,7 +29,7 @@ repeated here.
 | H-6 | Licences in `/share/licenses/<package>` | taken |
 | D-23 | QEMU boot test in CI that fails on any `/usr` access | taken, phase 3 |
 | D-24 | Read-only root, one writable mount for changing state | rejected |
-| D-25 | Published measurements: image size, boot time, idle RAM | proposed |
+| D-25 | Published measurements: image size, boot time, idle RAM | taken, phase 3 |
 | D-26 | Adversarial review of risky patches | proposed |
 
 Reference data: [`nota-cports.md`](nota-cports.md) and
@@ -508,14 +508,30 @@ writable like any Linux system.
 
 ### D-25 — Published measurements
 
-**Status:** proposed.
+**Status:** taken, for phase 3 (Vittorio, 4 December 2026).
 
 **Idea:** the README carries a small table measured on each release: image
 size, number of packages, time from kernel to login, RAM in use when idle,
 lines of shell run at boot. VibeOS publishes such a table to back its
-"light and fast" claim.
+"light and fast" claim. The last measure is ours: it checks the "minimal
+system scripts" goal directly.
 
-**Pros and cons:** to be filled in during the discussion.
+**Pros**
+- It backs the README's "lean" claim with facts.
+- It catches regressions: a sync that grows the image or adds a boot script
+  moves a number.
+- It is almost free with D-23: the same QEMU boot gives boot time and RAM.
+
+**Cons**
+- Nothing to measure before the phase 2 image.
+- QEMU is not real hardware and CI runners are noisy: the table must say how
+  it was measured and use ranges, not exact milliseconds.
+- Numbers written by hand go stale; they must come from a script.
+- They invite unfair comparisons (VibeOS is not Linux).
+
+**Decision:** yes, automated in phase 3. The D-23 CI run measures the image
+and updates the table in the README, with a plain Chimera image measured the
+same way for comparison.
 
 ### D-26 — Adversarial review of risky patches
 
