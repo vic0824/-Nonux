@@ -26,7 +26,7 @@ repeated here.
 | H-4 | Cross-compilers not packaged | taken |
 | H-5 | Service homes in `/var/lib/<service>` | taken |
 | H-6 | Licences in `/share/licenses/<package>` | taken |
-| D-23 | QEMU boot test in CI that fails on any `/usr` access | proposed |
+| D-23 | QEMU boot test in CI that fails on any `/usr` access | taken, phase 3 |
 | D-24 | Read-only root, one writable mount for changing state | proposed |
 | D-25 | Published measurements: image size, boot time, idle RAM | proposed |
 | D-26 | Adversarial review of risky patches | proposed |
@@ -441,7 +441,7 @@ into the plan.
 
 ### D-23 — QEMU boot test in CI
 
-**Status:** proposed.
+**Status:** taken, for phase 3 (Vittorio, 4 December 2026).
 
 **Idea:** once there is a bootable image, CI boots it headless in QEMU
 (x86_64) and fails if boot does not reach a known point, or if anything
@@ -449,7 +449,26 @@ tries to open a path under a forbidden directory (`/usr`, `/sbin`, `/lib64`,
 ...). VibeOS treats a change as done only when `cargo xtask test` boots the
 system and passes.
 
-**Pros and cons:** to be filled in during the discussion.
+**Pros**
+- It sees what the static inventory cannot: paths compiled into binaries,
+  `dlopen` paths, the kernel's own defaults (`/sbin/modprobe`).
+- It enforces the "no compatibility symlinks" rule mechanically.
+- It catches `/usr` paths that a Chimera sync brings back, on the next run.
+- It is cheap: the repository is public and GitHub's Linux runners have KVM.
+
+**Cons**
+- It needs a bootable image, which does not exist before phase 2.
+- CI cannot build the image (LLVM alone takes hours): it must download
+  packages built elsewhere, so an apk repository has to be published.
+- It covers only what runs at boot, plus any smoke commands we add.
+- A missing `/usr` only gives `ENOENT`, which programs often ignore: the
+  image needs a small tracer that logs lookups under forbidden paths. It is
+  code to maintain, and boot tests can be flaky.
+
+**Decision:** yes, in phase 3. Phase 2 is checked by hand on the laptop. The
+CI test comes in phase 3, together with the build root without `/usr` and a
+published package repository: first "boots to a login prompt", then the
+forbidden-path tracer.
 
 ### D-24 — Read-only root with one writable mount
 
