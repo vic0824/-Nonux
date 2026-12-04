@@ -26,6 +26,10 @@ repeated here.
 | H-4 | Cross-compilers not packaged | taken |
 | H-5 | Service homes in `/var/lib/<service>` | taken |
 | H-6 | Licences in `/share/licenses/<package>` | taken |
+| D-23 | QEMU boot test in CI that fails on any `/usr` access | proposed |
+| D-24 | Read-only root, one writable mount for changing state | proposed |
+| D-25 | Published measurements: image size, boot time, idle RAM | proposed |
+| D-26 | Adversarial review of risky patches | proposed |
 
 Reference data: [`nota-cports.md`](nota-cports.md) and
 [`prova-fattibilita.md`](prova-fattibilita.md).
@@ -424,3 +428,60 @@ from `packages-nonux`.
   always true.
 - **Until when:** phase 3, when the build root itself has no `/usr` and
   can use Nonux packages. Details: [`fase-1-deps.md`](fase-1-deps.md).
+
+---
+
+## Proposals from the VibeOS comparison (4 December 2026)
+
+Four ideas taken from [VibeOS](https://github.com/DimitriFourny/vibeOS), a
+from-scratch Rust OS for arm64 that is also built by Claude agents from a
+`CLAUDE.md` contract. They are **proposed**: each is discussed on its own,
+its pros and cons are recorded here, and Vittorio decides whether it goes
+into the plan.
+
+### D-23 — QEMU boot test in CI
+
+**Status:** proposed.
+
+**Idea:** once there is a bootable image, CI boots it headless in QEMU
+(x86_64) and fails if boot does not reach a known point, or if anything
+tries to open a path under a forbidden directory (`/usr`, `/sbin`, `/lib64`,
+...). VibeOS treats a change as done only when `cargo xtask test` boots the
+system and passes.
+
+**Pros and cons:** to be filled in during the discussion.
+
+### D-24 — Read-only root with one writable mount
+
+**Status:** proposed.
+
+**Idea:** the system (`/bin`, `/lib`, `/include`, `/share`) is mounted
+read-only, and all changing state lives under a single writable place.
+VibeOS has a read-only image at `/` and everything that changes under
+`/data` (`/data/etc`, `/data/tmp`). For Nonux it interacts with D-21, D-22,
+H-5 and with where `/etc`, `/var` and `/home` live.
+
+**Pros and cons:** to be filled in during the discussion.
+
+### D-25 — Published measurements
+
+**Status:** proposed.
+
+**Idea:** the README carries a small table measured on each release: image
+size, number of packages, time from kernel to login, RAM in use when idle,
+lines of shell run at boot. VibeOS publishes such a table to back its
+"light and fast" claim.
+
+**Pros and cons:** to be filled in during the discussion.
+
+### D-26 — Adversarial review of risky patches
+
+**Status:** proposed.
+
+**Idea:** changes to core packages (musl, clang's search paths, cbuild's
+prefix handling, boot services) get a second, independent review whose
+only goal is to break them with tests, and its findings go back to the
+author before merging. VibeOS did this for the scheduler, memory,
+cryptography, TLS and SSH.
+
+**Pros and cons:** to be filled in during the discussion.
