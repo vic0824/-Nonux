@@ -33,7 +33,7 @@ repeated here.
 | D-25 | Published measurements: image size, boot time, idle RAM | taken, phase 3 |
 | D-26 | Adversarial review of risky patches | taken |
 | D-27 | Build dependencies at the version Chimera publishes | taken |
-| D-28 | Nonux's `<paths.h>` ahead of the build root's headers | proposed |
+| D-28 | Nonux's `<paths.h>` ahead of the build root's headers | taken |
 
 Reference data: [`nota-cports.md`](nota-cports.md) and
 [`prova-fattibilita.md`](prova-fattibilita.md).
@@ -466,7 +466,7 @@ build in between.
 
 ### D-28 — Nonux's `<paths.h>` ahead of the build root's headers (4 December 2026)
 
-**Status:** proposed.
+**Status:** taken (Vittorio, 5 December 2026).
 
 **Context.** The build root compiles against Chimera's musl headers. The
 macros of `<paths.h>` (`_PATH_DEFPATH`, `_PATH_STDPATH`, `_PATH_VI`,
