@@ -106,7 +106,8 @@ Points to verify in phase 1 (prefix `/`):
 | `/lib/modules` | Already compliant. |
 | `/lib/firmware` | Already compliant. |
 | `/sbin/modprobe`, `/sbin/hotplug` | Default paths of `kernel.modprobe` and of the uevent helper: set to `/bin/modprobe` with `CONFIG_MODPROBE_PATH` (or sysctl), and disable the uevent helper. |
-| `/sbin/poweroff`, `/sbin/reboot` | Defaults of `kernel.poweroff_cmd`: set via sysctl. |
+| `/sbin/poweroff` | Default of `kernel.poweroff_cmd`: set via sysctl. |
+| `/sbin/reboot`, `/sbin/request-key` | Hard-coded in the kernel (`orderly_reboot()`, used on hardware protection events, and key requests from the kernel, e.g. NFS), with no sysctl: open, see `phase-2-boot.md`. Others in code Nonux does not use (cgroup v1 release agent, nfsd, ocfs2). |
 
 ## Special cases
 

@@ -34,6 +34,7 @@ repeated here.
 | D-26 | Adversarial review of risky patches | taken |
 | D-27 | Build dependencies at the version Chimera publishes | taken |
 | D-28 | Nonux's `<paths.h>` ahead of the build root's headers | taken |
+| D-29 | Our own kernel package, installed without Chimera's kernel scripts | proposed |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -493,6 +494,58 @@ the musl patch, so the two cannot drift apart.
 - One file duplicated between cbuild and the musl patch (checked as above).
 
 **Until when:** phase 3, when the build root has Nonux's musl.
+
+### D-29 — Our own kernel package, installed without Chimera's kernel scripts (5 December 2026)
+
+**Status:** proposed.
+
+**Context.** D-22 needs a kernel with the storage drivers and ext4 built in.
+Chimera's kernel packages (`linux-lts`, `linux-stable`) build them as
+modules, and they install in two steps: the package puts the kernel and the
+modules in `/usr/lib/modules/<version>/apk-dist`, and the scripts of
+`base-kernel` (`kernel-setup` and the hooks it runs, shell scripts with
+`/usr` paths) copy them to `/boot` and `/usr/lib/modules`, run `depmod`
+and keep the older kernels.
+
+**Proposal.**
+- A separate template, `main/linux-nonux`, x86_64 only: Chimera's
+  `linux-lts` sources and patches (the `patches` directory is a link to
+  `linux-lts`'s) with Chimera's x86_64 configuration plus the changes in
+  `files/nonux.config`, applied when the kernel is configured. The build
+  stops if Kconfig drops one of the changes (a missing dependency), and
+  `tools/tests/test_kernel_config.py` checks the D-22 options and that the
+  version stays the one of `linux-lts`. LTS rather than stable: fewer
+  version bumps to rebase.
+- The package installs the files where they are used, `/boot/vmlinuz-<v>`,
+  `/boot/config-<v>` and `/lib/modules/<v>`, with the `depmod` files made at
+  build time. No `apk-dist`, no dependency on `base-kernel`, no scripts.
+- No `-devel` package with the headers for out-of-tree modules until one is
+  needed (Nonux has no ZFS, D-21). The module signing key that each build
+  makes is thrown away with them: modules are signed, signing is not
+  enforced, and an out-of-tree module could not be signed for that build.
+
+**Pros**
+- Changing the configuration does not touch Chimera's templates: at each
+  sync only `nonux.config` has to still apply, and the build says when it
+  does not.
+- No shell script runs to install a kernel (A-1); what apk installs is
+  what boots.
+
+**Cons**
+- apk replaces the old kernel when it upgrades the package: until the
+  reboot the running kernel has no modules on disk, and there is no older
+  kernel to go back to. Chimera's scripts exist for this. For the phase 2
+  boots in QEMU it does not matter; it must be settled with the UKI (D-16,
+  phase 4), where booting the previous UKI is the planned recovery (D-21),
+  for example with the kernel version in the package name.
+- `pkgver` is written twice (in `linux-lts` and `linux-nonux`), and a
+  change to the shared patches needs a `pkgrel` bump in both; the test
+  catches a difference in either (`_lts_pkgrel`).
+
+**Alternative.** Patch `base-kernel`'s scripts for the layout without `/usr`
+and change `linux-lts`'s configuration in place: it keeps Chimera's way of
+keeping old kernels, but means patching shell scripts we want to remove
+and a large diff to Chimera's configuration file at every sync.
 
 ---
 
