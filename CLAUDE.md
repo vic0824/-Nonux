@@ -41,6 +41,9 @@ updated together: `tools/tests/test_hier.py` checks this.
   (`docs/phase-1-llvm.md`).
 - `image/check-root.sh` — checks the basic root (shell, core utilities,
   apk) without `/usr` after the build (`docs/phase-2-root.md`).
+- `image/boot-qemu.sh` — builds a disk image from the basic root and the
+  `linux-nonux` kernel and boots it in QEMU with no initramfs
+  (`docs/phase-2-boot.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 
 The directories foreseen by the plan and not yet created

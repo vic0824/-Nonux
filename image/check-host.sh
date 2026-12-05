@@ -101,6 +101,14 @@ else
 fi
 need qemu-system-x86_64 "QEMU"
 need qemu-img "qemu-img"
+# Debian keeps these in /usr/sbin, outside a normal user's PATH
+for t in sfdisk:fdisk mkfs.ext4:e2fsprogs; do
+    if PATH="$PATH:/sbin:/usr/sbin" command -v "${t%%:*}" >/dev/null 2>&1; then
+        ok "${t%%:*}, for image/boot-qemu.sh"
+    else
+        bad "${t%%:*} (package ${t#*:}), for image/boot-qemu.sh"
+    fi
+done
 ovmf=
 for f in \
     /usr/share/OVMF/OVMF_CODE.fd \
