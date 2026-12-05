@@ -18,9 +18,9 @@ Shell, core utilities, sd-tools and apk, installed by apk alone into an empty
 root. Done on 5 December 2026: [`phase-2-root.md`](phase-2-root.md),
 `image/check-root.sh`.
 
-### Step 2 — Kernel without initramfs and a manual QEMU boot (done in the cloud)
+### Step 2 — Kernel without initramfs and a manual QEMU boot (done)
 
-Done in the cloud on 5 December 2026, to be repeated on the laptop:
+Done on 5 December 2026, in the cloud and on Vic's laptop:
 [`phase-2-boot.md`](phase-2-boot.md), `image/boot-qemu.sh`, kernel package
 `main/linux-nonux` (D-29).
 

@@ -6,10 +6,11 @@ kernel configuration with no initramfs (D-22), packaged with
 [`phase-2-root.md`](phase-2-root.md) booted from a plain ext4 partition in
 QEMU, with `init=/bin/sh`. 5 December 2026.
 
-**Status:** done in the cloud on 5 December 2026. The kernel package
-builds, and the root of step 1 boots in QEMU with no initramfs to
-`/bin/sh` as PID 1, from six kinds of disk: virtio, SATA, IDE, NVMe, USB
-and SCSI. What is left for the laptop is below.
+**Status:** done on 5 December 2026. The kernel package builds, and the
+root of step 1 boots in QEMU with no initramfs to `/bin/sh` as PID 1, from
+six kinds of disk: virtio, SATA, IDE, NVMe, USB and SCSI. First in the
+cloud, then on Vic's laptop the same evening with the committed template
+built from scratch (kernel.org source) and apk-tools in the root.
 
 ## The kernel: `main/linux-nonux` in cports
 
@@ -173,6 +174,12 @@ the test without fixing them. Findings and what became of them:
   before deleting the test root is the one of `check-root.sh`.
 
 ## On Vic's laptop
+
+**Done on 5 December 2026** (WSL2, Debian 13, KVM): the committed template
+built from scratch with kernel.org's source in 2 h 42 min (the ThinLTO
+link prints a few "stack frame size exceeds limit" warnings, as in the
+cloud); `image/boot-qemu.sh --check`, this time with apk-tools in the
+root and KVM, ended with "All good" after the six boots. The steps were:
 
 On the branch of this step, with the packages of step 1 already built:
 
