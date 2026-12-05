@@ -9,7 +9,10 @@ the cloud, and a root with `/bin/sh`, the core utilities, sd-tools and
 their libraries installs with apk alone into an empty directory, runs its
 triggers, and works: `image/check-root.sh` passes with `WITHOUT_APK=1`.
 The sources of `apk-tools` and `ca-certificates` cannot be fetched in the
-cloud: their changes are written and wait for a build on Vic's laptop.
+cloud. On Vic's laptop the same night (5 December) both built with their
+patches, and the full `image/check-root.sh` ended with "All good": 25
+packages installed by apk alone, and apk inside the root installs another
+package that then runs.
 
 ## The set
 
@@ -193,7 +196,8 @@ Then, from the Nonux directory: `image/check-root.sh`. It should end with
 
 ## What is left
 
-1. `apk-tools` and `ca-certificates` built and checked on the laptop.
+1. ~~`apk-tools` and `ca-certificates` built and checked on the laptop~~:
+   done on 5 December 2026; their patches apply to 3.0.11 and 20261020.
 2. The rest of the minimal system (dinit, our boot services, util-linux,
    kmod, the kernel) in the next steps of phase 2.
 3. Shebangs and scripts that name `/usr/bin` (phase 3, `tools/shebang-fix`).

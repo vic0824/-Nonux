@@ -234,7 +234,7 @@ if ! sudo bwrap --bind "$ROOT" / --ro-bind "$CPORTS/packages-nonux" /repo \
 fi
 sudo rmdir "$ROOT/repo"
 [ -x "$ROOT/bin/getfacl" ] || fail "acl-progs was not installed by apk inside the root"
-run /bin/getfacl /w >/dev/null ||
+run /bin/getfacl /w >/dev/null 2>&1 ||
     fail "getfacl, installed by apk inside the root, does not run"
 echo "   apk installed acl-progs inside the root, and getfacl runs"
 no_forbidden

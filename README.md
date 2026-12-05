@@ -129,8 +129,8 @@ All decisions, with their reasons, are recorded in
   the shell, the core utilities and their libraries build without `/usr`
   and install with apk alone into an empty root, where `/bin/sh` starts
   with `PATH=/bin` and the tools work
-  ([`docs/fase-2-root.md`](docs/fase-2-root.md)). apk itself and
-  `ca-certificates` wait for a build on the laptop.
+  ([`docs/fase-2-root.md`](docs/fase-2-root.md)). With apk itself and
+  `ca-certificates`, built on the laptop, the whole check passes.
 - **Next steps and phases**, not started: the rest of a bootable system, our boot
   services, an audit of `/usr` references across packages, the
   administration stack, configuration conventions, and real-world use. The
