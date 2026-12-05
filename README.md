@@ -125,7 +125,13 @@ All decisions, with their reasons, are recorded in
     nothing copied from Chimera
     ([`docs/fase-1-deps.md`](docs/fase-1-deps.md)). Confirmed on the
     laptop the same day.
-- **Later phases**, not started: a minimal bootable system with our boot
+- **Phase 2 (minimal system): in progress.** First step, 4 December 2026:
+  the shell, the core utilities and their libraries build without `/usr`
+  and install with apk alone into an empty root, where `/bin/sh` starts
+  with `PATH=/bin` and the tools work
+  ([`docs/fase-2-root.md`](docs/fase-2-root.md)). With apk itself and
+  `ca-certificates`, built on the laptop, the whole check passes.
+- **Next steps and phases**, not started: the rest of a bootable system, our boot
   services, an audit of `/usr` references across packages, the
   administration stack, configuration conventions, and real-world use. The
   plan is in [`docs/fase-0-piano.md`](docs/fase-0-piano.md).

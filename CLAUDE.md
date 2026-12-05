@@ -12,9 +12,9 @@ The normative specification is `docs/hier.md` (machine-readable form:
   headers in `/include`, data in `/share`, configuration in `/etc`.
 - A package's internal executables in `/lib/<package>/`.
 - dinit services and package defaults (`tmpfiles.d`, `sysusers.d`,
-  `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`, `profile.d`) only
-  in `/etc`: never a defaults directory in `/lib` with overrides in `/etc`
-  (D-18, H-8).
+  `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`, `profile.d`,
+  `shells.d`) only in `/etc`: never a defaults directory in `/lib` with
+  overrides in `/etc` (D-18, H-8, H-10).
 - Forbidden: `/usr`, `/usr/local`, `/sbin`, `/lib64`, `/lib32`, `/libexec`,
   `/opt`, `/media`, `/srv`, `/var/run`, `/var/lock`, `/var/tmp`.
 - **Never add compatibility symlinks** to the forbidden paths, not even as a
@@ -38,6 +38,8 @@ updated together: `tools/tests/test_hier.py` checks this.
   (guide for Vic's laptop with WSL2: `docs/build-wsl2.md`).
 - `image/check-llvm.sh` — checks LLVM without `/usr` after the build
   (`docs/fase-1-llvm.md`).
+- `image/check-root.sh` — checks the basic root (shell, core utilities,
+  apk) without `/usr` after the build (`docs/fase-2-root.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 
 The directories foreseen by the plan and not yet created
