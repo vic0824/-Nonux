@@ -34,7 +34,7 @@ repeated here.
 | D-26 | Adversarial review of risky patches | taken |
 | D-27 | Build dependencies at the version Chimera publishes | taken |
 | D-28 | Nonux's `<paths.h>` ahead of the build root's headers | taken |
-| D-29 | Our own kernel package, installed without Chimera's kernel scripts | proposed |
+| D-29 | Our own kernel package, installed without Chimera's kernel scripts | taken |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -497,7 +497,8 @@ the musl patch, so the two cannot drift apart.
 
 ### D-29 — Our own kernel package, installed without Chimera's kernel scripts (5 December 2026)
 
-**Status:** proposed.
+**Status:** taken (Vittorio, 5 December 2026), with the phase 4
+requirement below.
 
 **Context.** D-22 needs a kernel with the storage drivers and ext4 built in.
 Chimera's kernel packages (`linux-lts`, `linux-stable`) build them as
@@ -541,6 +542,13 @@ and keep the older kernels.
 - `pkgver` is written twice (in `linux-lts` and `linux-nonux`), and a
   change to the shared patches needs a `pkgrel` bump in both; the test
   catches a difference in either (`_lts_pkgrel`).
+
+**Requirement for phase 4 (with the UKI, D-16).** An upgrade must not
+remove the kernel that is running or the last one that booted: two kernels
+are kept side by side, still without install scripts. The likely way is
+the kernel series in the package name (for example `linux-nonux-6.18`),
+so that a new series is installed next to the old one and the old one is
+removed by hand or by a later upgrade.
 
 **Alternative.** Patch `base-kernel`'s scripts for the layout without `/usr`
 and change `linux-lts`'s configuration in place: it keeps Chimera's way of

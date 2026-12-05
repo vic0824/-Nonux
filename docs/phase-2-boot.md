@@ -13,7 +13,7 @@ and SCSI. What is left for the laptop is below.
 
 ## The kernel: `main/linux-nonux` in cports
 
-A new template, not a change to Chimera's (D-29, proposed):
+A new template, not a change to Chimera's (D-29, taken):
 
 - **Sources and patches:** Chimera's `linux-lts` (6.18.62). `patches` is a
   link to `linux-lts/patches`. `pkgver` and `sha256` must match

@@ -22,7 +22,7 @@ root. Done on 5 December 2026: [`phase-2-root.md`](phase-2-root.md),
 
 Done in the cloud on 5 December 2026, to be repeated on the laptop:
 [`phase-2-boot.md`](phase-2-boot.md), `image/boot-qemu.sh`, kernel package
-`main/linux-nonux` (D-29, proposed).
+`main/linux-nonux` (D-29).
 
 1. Our own kernel configuration (D-22): ext4 and the common storage drivers
    (NVMe, SATA/AHCI, virtio, USB storage) built in, not modules;
