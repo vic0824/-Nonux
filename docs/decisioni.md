@@ -24,6 +24,7 @@ repeated here.
 | H-1 | `/tmp` in RAM, `/var/tmp` forbidden | taken |
 | H-7 | Single-version LLVM | taken |
 | H-8 | Shell profile fragments only in `/etc/profile.d` | taken |
+| H-10 | Shells added by packages only in `/etc/shells.d` | proposed |
 | H-4 | Cross-compilers not packaged | taken |
 | H-5 | Service homes in `/var/lib/<service>` | taken |
 | H-6 | Licences in `/share/licenses/<package>` | taken |
@@ -31,6 +32,8 @@ repeated here.
 | D-24 | Read-only root, one writable mount for changing state | rejected |
 | D-25 | Published measurements: image size, boot time, idle RAM | taken, phase 3 |
 | D-26 | Adversarial review of risky patches | taken |
+| D-27 | Build dependencies at the version Chimera publishes | proposed |
+| D-28 | Nonux's `<paths.h>` ahead of the build root's headers | proposed |
 
 Reference data: [`nota-cports.md`](nota-cports.md) and
 [`prova-fattibilita.md`](prova-fattibilita.md).
@@ -389,6 +392,7 @@ confirmed on 29 November 2026.
 | H-6 licences | **Taken:** `/share/licenses/<package>` | Like Chimera, without `/usr`. |
 | H-7 LLVM | **Taken (28 November 2026):** a single version, installed directly in `/bin` and `/lib` | Avoids the exception to L-1. If the cost on the `llvm` template is too high, fall back to `/lib/llvm<N>/` as a documented exception. `llvm-bootstrap` stays in its own directory, only on build machines. |
 | H-8 shell profile fragments | **Taken (28 November 2026):** only `/etc/profile.d`; packages that write to `/usr/lib/profile.d` end up there through cbuild's translation | Chimera reads both `/etc/profile.d` and `/usr/lib/profile.d`: it is the same "defaults in `lib`, overrides in `etc`" cascade that D-18 removes for services. It affects two templates, `base-files` and `bash`. |
+| H-10 shells added by packages | **Proposed (4 December 2026):** only `/etc/shells.d`; packages that write to `/usr/lib/shells.d` end up there through cbuild's translation | Same cascade as H-8: Chimera builds `/etc/shells` from `/usr/lib/shells.d` (packages) and `/etc/shells.d` (administrator). `chimerautils` adds `/bin/sh` there; `base-shells`, which writes `/etc/shells`, is not in the basic root yet and needs a trigger without `/usr` when it comes. |
 | H-9 flang and MLIR | **Taken (29 November 2026):** not built; `llvm23` and `llvm` drop them when `CBUILD_TARGET_PREFIX=/` is set | They roughly double the LLVM build (hours on the laptop) for features nobody needs yet, and nothing else in cports uses them (`openblas` has only a FIXME for flang). They can come back by removing one condition in the two templates; the flang-rt fix for `/include` stays in place for that. |
 
 ### H-7 in practice (29 November 2026)
@@ -429,6 +433,66 @@ from `packages-nonux`.
   always true.
 - **Until when:** phase 3, when the build root itself has no `/usr` and
   can use Nonux packages. Details: [`fase-1-deps.md`](fase-1-deps.md).
+
+### D-27 — Build dependencies at the version Chimera publishes (4 December 2026)
+
+**Status:** proposed.
+
+**Context.** The rule above says "at the same version". The fork's templates
+are those of upstream commit `f4aac13` (26 November), and Chimera has
+since moved `pkgconf` from 2.4.3 to 3.0.11: every Nonux build that needs
+`pkgconf` stopped with "build dependencies not in the remote repositories",
+and the same happens after every Chimera update until the fork is synced.
+
+**Proposal.** With `CBUILD_TARGET_PREFIX=/`, when Chimera's repository has a
+build dependency at another version than the template in the fork, cbuild
+installs Chimera's version into the build root and says so in the log
+("using the remote version"). A dependency missing from Chimera's
+repository still stops the build. The `/usr` layout is unchanged.
+
+**Pros**
+- Nonux builds keep working between two syncs of the fork with Chimera.
+- The build root is plain Chimera anyway: this is the version Chimera
+  itself builds with.
+
+**Cons**
+- A `-devel` package newer than the fork's library could link a package to
+  a soname that `packages-nonux` does not have. The check scripts catch it:
+  apk cannot install the package, or a needed library is missing in `/lib`.
+
+**Alternative.** Sync the fork with Chimera before each build. It is still
+needed from time to time, in its own PRs, but it should not block every
+build in between.
+
+### D-28 — Nonux's `<paths.h>` ahead of the build root's headers (4 December 2026)
+
+**Status:** proposed.
+
+**Context.** The build root compiles against Chimera's musl headers. The
+macros of `<paths.h>` (`_PATH_DEFPATH`, `_PATH_STDPATH`, `_PATH_VI`,
+`_PATH_VARRUN`, ...) then name `/usr`, `/sbin` and `/var/run` in the
+programs, although Nonux's musl has them without (patch in
+`main/musl/patches-nonux`). The first build of `chimerautils` gave `/bin/sh`
+the default `PATH=/usr/local/bin:/bin:/usr/bin`.
+
+**Proposal.** With `CBUILD_TARGET_PREFIX=/` cbuild puts a copy of Nonux's
+`<paths.h>` (`src/cbuild/misc/nonux-include/`) ahead of the build root's
+headers, through `C_INCLUDE_PATH` and `CPLUS_INCLUDE_PATH`, which clang
+treats like `-isystem`. The `musl` build stops if the copy and the header it
+installs differ, and `tools/tests/test_paths_h.py` compares the copy with
+the musl patch, so the two cannot drift apart.
+
+**Pros**
+- One fix for every package, instead of a patch per program.
+- The macros are the ones of the musl the programs will run with.
+
+**Cons**
+- A template that adds `-isystem /usr/include` or sets its own
+  `C_INCLUDE_PATH` bypasses it; `image/check-root.sh` fails when a program
+  still has the `PATH` of Chimera's `<paths.h>`.
+- One file duplicated between cbuild and the musl patch (checked as above).
+
+**Until when:** phase 3, when the build root has Nonux's musl.
 
 ---
 

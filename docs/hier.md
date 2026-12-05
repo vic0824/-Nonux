@@ -20,7 +20,7 @@ for the layout. The same specification exists in machine-readable form in
 | `/lib/<package>/` | Internal executables not meant for the `PATH` (the equivalent of `libexec`) | Decision D-6 |
 | `/include` | C/C++ headers | |
 | `/share` | Architecture-independent data: man, locale, icons, fonts, package data | |
-| `/etc` | Configuration, including dinit services and package defaults (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`) and shell profile fragments (`profile.d`) | Under git. Decisions D-18 and H-8 |
+| `/etc` | Configuration, including dinit services and package defaults (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`), shell profile fragments (`profile.d`) and the shells packages add to `/etc/shells` (`shells.d`) | Under git. Decisions D-18, H-8 and H-10 |
 | `/var` | Persistent variable data: `log/`, `cache/`, `lib/` (service state), `spool/` | |
 | `/run` | Runtime data | tmpfs |
 | `/tmp` | Temporary files | tmpfs |
@@ -111,7 +111,8 @@ Points to verify in phase 1 (prefix `/`):
 ## Special cases
 
 Cases that §2 of the plan did not cover. The decisions, with their rationale,
-are in [`decisioni.md`](decisioni.md). They are all closed.
+are in [`decisioni.md`](decisioni.md). They are all closed except H-10,
+which is proposed.
 
 | # | Question | Decision |
 |---|---------|----------|
@@ -123,3 +124,4 @@ are in [`decisioni.md`](decisioni.md). They are all closed.
 | H-6 | Package licences | **Closed:** `/share/licenses/<package>`. |
 | H-7 | Side-by-side installs of several versions (e.g. LLVM in `/usr/lib/llvm23`) | **Closed:** a single LLVM version, directly in `/bin` and `/lib`. Fallback, only if the template makes it necessary: `/lib/llvm<N>/` as a documented exception. |
 | H-8 | Shell profile fragments (Chimera: `/usr/lib/profile.d` and `/etc/profile.d`) | **Closed:** only `/etc/profile.d`, like D-18. |
+| H-10 | Shells that packages add to `/etc/shells` (Chimera: `/usr/lib/shells.d` and `/etc/shells.d`) | **Proposed:** only `/etc/shells.d`, like H-8. |
