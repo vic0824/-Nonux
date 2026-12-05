@@ -1,5 +1,15 @@
 # Nonux
 
+[![CI](https://github.com/vic0824/-Nonux/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vic0824/-Nonux/actions/workflows/ci.yml)
+[![License: BSD-2-Clause](https://img.shields.io/github/license/vic0824/-Nonux)](LICENSE)
+[![Status: experimental, phase 2](https://img.shields.io/badge/status-experimental%2C%20phase%202-red)](docs/phase-2-plan.md)
+![Arch: x86_64](https://img.shields.io/badge/arch-x86__64-blue)
+[![Based on Chimera Linux](https://img.shields.io/badge/based%20on-Chimera%20Linux-blue)](https://chimera-linux.org)
+[![libc: musl](https://img.shields.io/badge/libc-musl-blue)](https://musl.libc.org)
+[![No /usr](https://img.shields.io/badge/no%20%2Fusr-brightgreen)](docs/hier.md)
+[![Last commit](https://img.shields.io/github/last-commit/vic0824/-Nonux)](https://github.com/vic0824/-Nonux/commits/main)
+[![Stars](https://img.shields.io/github/stars/vic0824/-Nonux)](https://github.com/vic0824/-Nonux/stargazers)
+
 No-nonsense Linux: an opinionated distribution whose filesystem has **one
 folder for each kind of file** and the **bare minimum of system scripts**.
 
