@@ -1,7 +1,8 @@
 # Nonux
 
 Linux distribution derived from Chimera, without `/usr` and with a single
-directory for each type of file. Work plan: `docs/fase-0-piano.md`.
+directory for each type of file. Work plan: `docs/fase-0-piano.md`;
+phase 2 order: `docs/fase-2-piano.md`.
 
 ## Layout: non-negotiable rules
 
