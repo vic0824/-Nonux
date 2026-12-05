@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check of LLVM without /usr (Nonux phase 1, docs/fase-1-llvm.md).
+# Check of LLVM without /usr (Nonux phase 1, docs/phase-1-llvm.md).
 #
 # Run it as a normal user, after these builds in the cports directory
 # (each one as CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>):
@@ -10,7 +10,7 @@
 # sudo is used only to install into the test root with apk.
 #
 # Everything in the test root comes from packages-nonux, installed with apk:
-# nothing is copied from the Chimera build root (docs/fase-1-deps.md).
+# nothing is copied from the Chimera build root (docs/phase-1-deps.md).
 set -eu
 
 CPORTS="$(cd "${1:-$(dirname "$0")/../cports}" && pwd)"

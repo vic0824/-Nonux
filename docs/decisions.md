@@ -35,8 +35,8 @@ repeated here.
 | D-27 | Build dependencies at the version Chimera publishes | taken |
 | D-28 | Nonux's `<paths.h>` ahead of the build root's headers | taken |
 
-Reference data: [`nota-cports.md`](nota-cports.md) and
-[`prova-fattibilita.md`](prova-fattibilita.md).
+Reference data: [`cports-notes.md`](cports-notes.md) and
+[`feasibility-test.md`](feasibility-test.md).
 
 ---
 
@@ -398,13 +398,13 @@ confirmed on 29 November 2026.
 ### H-7 in practice (29 November 2026)
 
 How the `llvm23` template implements H-7 with `CBUILD_TARGET_PREFIX=/`.
-Details and test: [`fase-1-llvm.md`](fase-1-llvm.md).
+Details and test: [`phase-1-llvm.md`](phase-1-llvm.md).
 
 - **No `/lib/llvm<N>/` fallback needed.** LLVM installs with the `/` prefix
   and its own layout (`/bin`, `/lib`, `/lib/clang/<N>`, `/include`,
   `/share`) fits `hier.md` as it is.
 - **clang's search paths are fixed with a patch, not with
-  `-DC_INCLUDE_DIRS=/include`** (as `nota-cports.md` proposed). With
+  `-DC_INCLUDE_DIRS=/include`** (as `cports-notes.md` proposed). With
   `C_INCLUDE_DIRS` an absolute path loses the sysroot prefix, and Chimera's
   fortify directory and the musl order of clang's own headers are skipped.
   The patch in `patches-nonux` replaces only the paths that name `/usr`.
@@ -432,7 +432,7 @@ from `packages-nonux`.
   an error. While Nonux packages are Chimera's with another layout this is
   always true.
 - **Until when:** phase 3, when the build root itself has no `/usr` and
-  can use Nonux packages. Details: [`fase-1-deps.md`](fase-1-deps.md).
+  can use Nonux packages. Details: [`phase-1-deps.md`](phase-1-deps.md).
 
 ### D-27 — Build dependencies at the version Chimera publishes (4 December 2026)
 

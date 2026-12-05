@@ -89,7 +89,7 @@ machine-readable copy in [`docs/hier.toml`](docs/hier.toml) and a man page in
 ## Other choices
 
 All decisions, with their reasons, are recorded in
-[`docs/decisioni.md`](docs/decisioni.md). The main ones:
+[`docs/decisions.md`](docs/decisions.md). The main ones:
 
 - **Base: Chimera** (D-10), through a fork of cports. cbuild's `/usr` prefix
   is concentrated in a few hundred lines, and cbuild translates the literal
@@ -107,34 +107,34 @@ All decisions, with their reasons, are recorded in
 ## Status
 
 - **Phase 0 (specification and feasibility): closed** on 26 November 2026
-  with a go on Chimera. See [`docs/fase-0-chiusura.md`](docs/fase-0-chiusura.md).
+  with a go on Chimera. See [`docs/phase-0-closure.md`](docs/phase-0-closure.md).
 - **Phase 1 (toolchain): in progress.** Built and checked without `/usr` on
   an x86_64 laptop (29 November 2026):
   - `base-files` and `musl`, with mimalloc as the allocator: they install
     with apk into an empty root that contains only the allowed folders
-    ([`docs/fase-1-base.md`](docs/fase-1-base.md));
+    ([`docs/phase-1-base.md`](docs/phase-1-base.md));
   - the full LLVM toolchain (clang, lld, libc++, compiler-rt): in that root
     clang searches `/include` and `/lib` by itself and builds C and C++
     programs that run, with no extra options
-    ([`docs/fase-1-llvm.md`](docs/fase-1-llvm.md)).
+    ([`docs/phase-1-llvm.md`](docs/phase-1-llvm.md)).
 
   Flang and MLIR were then dropped from the build (H-9).
   - LLVM's own dependencies (zlib-ng, zstd, libffi, libedit, ncurses,
     libatomic, fortify-headers), built in the cloud on 1 December 2026: a
     root with clang, lld and libc++ now installs with apk alone, with
     nothing copied from Chimera
-    ([`docs/fase-1-deps.md`](docs/fase-1-deps.md)). Confirmed on the
+    ([`docs/phase-1-deps.md`](docs/phase-1-deps.md)). Confirmed on the
     laptop the same day.
 - **Phase 2 (minimal system): in progress.** First step, 4 December 2026:
   the shell, the core utilities and their libraries build without `/usr`
   and install with apk alone into an empty root, where `/bin/sh` starts
   with `PATH=/bin` and the tools work
-  ([`docs/fase-2-root.md`](docs/fase-2-root.md)). With apk itself and
+  ([`docs/phase-2-root.md`](docs/phase-2-root.md)). With apk itself and
   `ca-certificates`, built on the laptop, the whole check passes.
 - **Next steps and phases**, not started: the rest of a bootable system, our boot
   services, an audit of `/usr` references across packages, the
   administration stack, configuration conventions, and real-world use. The
-  plan is in [`docs/fase-0-piano.md`](docs/fase-0-piano.md).
+  plan is in [`docs/phase-0-plan.md`](docs/phase-0-plan.md).
 
 ## Repository layout
 

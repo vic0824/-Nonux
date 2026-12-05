@@ -111,7 +111,7 @@ Points to verify in phase 1 (prefix `/`):
 ## Special cases
 
 Cases that §2 of the plan did not cover. The decisions, with their rationale,
-are in [`decisioni.md`](decisioni.md). They are all closed.
+are in [`decisions.md`](decisions.md). They are all closed.
 
 | # | Question | Decision |
 |---|---------|----------|

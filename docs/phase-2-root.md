@@ -80,7 +80,7 @@ remove; with no `/usr` there is only `/etc/shells.d`.
 
 ## Sources in the cloud
 
-As in [`fase-1-deps.md`](fase-1-deps.md), every source has the checksum of
+As in [`phase-1-deps.md`](phase-1-deps.md), every source has the checksum of
 the template; nothing is simulated:
 
 - GitHub archives (`chimerautils`, `sd-tools`, mimalloc, ...): `git archive`.
@@ -199,6 +199,6 @@ Then, from the Nonux directory: `image/check-root.sh`. It should end with
 1. ~~`apk-tools` and `ca-certificates` built and checked on the laptop~~:
    done on 5 December 2026; their patches apply to 3.0.11 and 20261020.
 2. The rest of the minimal system in the next steps of phase 2, in the
-   order of [`fase-2-piano.md`](fase-2-piano.md): first the kernel and a
+   order of [`phase-2-plan.md`](phase-2-plan.md): first the kernel and a
    manual QEMU boot, then dinit and our boot services, then more packages.
 3. Shebangs and scripts that name `/usr/bin` (phase 3, `tools/shebang-fix`).

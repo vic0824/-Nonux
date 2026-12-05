@@ -1,6 +1,6 @@
 # Phase 1 — `musl` and `base-files` without `/usr`
 
-First goal of phase 1 (`fase-0-chiusura.md`, next steps, point 2):
+First goal of phase 1 (`phase-0-closure.md`, next steps, point 2):
 `base-files` and `musl` with the new layout, and a "hello world" compiled and
 run in a root without `/usr`. 28 November 2026.
 
@@ -47,7 +47,7 @@ build stays identical to Chimera's.
   single directory for executables its logic comes down to ensuring `/bin`.
 - **`cbuild.util.layout`.** Templates can only import modules from
   `cbuild.util`, so the layout is exposed there too.
-- **`profile.d` in `/etc`** (H-8 in `decisioni.md`). It is added to the
+- **`profile.d` in `/etc`** (H-8 in `decisions.md`). It is added to the
   directories that cbuild moves from `/usr/lib` to `/etc`, for the same
   reason as D-18.
 
