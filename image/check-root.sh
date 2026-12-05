@@ -173,7 +173,7 @@ grep -qx /bin/sh "$ROOT/etc/shells" 2>/dev/null ||
 [ ! -e "$ROOT/lib/shells.d" ] || fail "/lib/shells.d exists"
 
 echo "== 6. Core utilities, found through the default PATH"
-cat > "$WORK/prova.sh" <<'SH'
+cat > "$WORK/test.sh" <<'SH'
 set -e
 for c in ls cat cp mv rm mkdir sort uniq wc head tail tr sed awk grep find \
     xargs env id date stat chmod ln readlink realpath gzip xz bzip2 which \
@@ -194,7 +194,7 @@ for z in gzip xz bzip2; do
 done
 echo "   $(command -v ls), $(command -v awk), $(command -v realpath) and the rest work"
 SH
-run /bin/sh /w/prova.sh
+run /bin/sh /w/test.sh
 
 echo "== 7. Files that the triggers create (sd-tmpfiles and sd-sysusers)"
 # chimerautils ships /etc/phones and /etc/remote as copies in
