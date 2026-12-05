@@ -145,6 +145,9 @@ findings and what became of them:
   paths normalised; scripts checked for every forbidden directory, not
   only `/usr`; ca-certificates fails if its Makefile leaves anything
   unexpected in `/usr`; base-shells got a trigger without `/usr`.
+- Found on the laptop: the package that apk installs inside the root,
+  `zstd-progs`, needs `liblz4`, which is not built; the check now uses
+  `acl-progs`, whose dependencies are all in the root.
 - Known limits, not fixed: a template that adds `-isystem /usr/include`
   or overwrites `C_INCLUDE_PATH` bypasses D-28 (the check script then
   fails on the `<paths.h>` strings, for `PATH` at least); D-27 can give a

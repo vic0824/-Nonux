@@ -223,17 +223,20 @@ sort "$WORK/info" | tr '\n' ' '; echo
 [ -s "$ROOT/etc/ssl/certs/ca-certificates.crt" ] ||
     fail "/etc/ssl/certs/ca-certificates.crt missing or empty"
 # apk installs a package into the root it runs in, from the local repository
-[ ! -e "$ROOT/bin/zstdcat" ] || fail "zstd-progs is already in the root: pick another package"
+# acl-progs: its only dependencies (acl, musl) are already in the root
+[ ! -e "$ROOT/bin/getfacl" ] || fail "acl-progs is already in the root: pick another package"
 sudo mkdir -p "$ROOT/repo"
 if ! sudo bwrap --bind "$ROOT" / --ro-bind "$CPORTS/packages-nonux" /repo \
     --dev /dev --proc /proc --tmpfs /tmp --unsetenv PATH \
     /bin/apk add --allow-untrusted --no-network --repository /repo/main \
-    zstd-progs >"$WORK/apk2.txt" 2>&1; then
+    acl-progs >"$WORK/apk2.txt" 2>&1; then
     cat "$WORK/apk2.txt"; fail "apk could not install a package inside the root"
 fi
 sudo rmdir "$ROOT/repo"
-[ -x "$ROOT/bin/zstdcat" ] || fail "zstd-progs was not installed by apk inside the root"
-echo "   apk installed zstd-progs inside the root"
+[ -x "$ROOT/bin/getfacl" ] || fail "acl-progs was not installed by apk inside the root"
+run /bin/getfacl /w >/dev/null ||
+    fail "getfacl, installed by apk inside the root, does not run"
+echo "   apk installed acl-progs inside the root, and getfacl runs"
 no_forbidden
 
 echo "== All good. The test root stays in $ROOT; remove it with: sudo rm -rf $ROOT"
