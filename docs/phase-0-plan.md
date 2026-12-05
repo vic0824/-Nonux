@@ -6,18 +6,18 @@ Status: draft, 26 November 2026.
 Progress:
 - Step 1 (layout specification): done — `hier.md`, `hier.toml`, `man/hier.7`.
   The open points H-1…H-7 listed in `hier.md` remain.
-- Step 3 (technical note): first version in `nota-cports.md`.
+- Step 3 (technical note): first version in `cports-notes.md`.
 - Step 2 (repository): done — `CLAUDE.md`, cports as a submodule
   (`vic0824/cports`, branch `nonux`, at upstream commit `f4aac13`).
-- Step 5 (feasibility test): done, positive outcome — `prova-fattibilita.md`.
+- Step 5 (feasibility test): done, positive outcome — `feasibility-test.md`.
 - Step 4 (decisions): done. Only H-7 remains deferred to phase 1. The status
-  of each is in the table at the top of `decisioni.md`.
+  of each is in the table at the top of `decisions.md`.
 - Effect on the later phases: the boot services are written in phase 2
   (D-18b) and phase 4 shrinks accordingly; there is no initramfs (D-22).
 - Step 6 (environment): `image/check-host.sh` written; to be run on the
   personal machine.
 - Step 7 (CI): done — `.github/workflows/ci.yml`.
-- Step 8 (closure): done, outcome go — `fase-0-chiusura.md`.
+- Step 8 (closure): done, outcome go — `phase-0-closure.md`.
 
 Goal of the phase: have a written layout specification, decisions
 D-10/D-11/D-12 closed with rationale, a precise map of the places where
@@ -128,12 +128,12 @@ to Claude Code.
    Chimera's patches in `main/llvm/patches/`): how many `/usr` paths and
    whether `DEFAULT_SYSROOT`/config file is enough — anticipates R-1.
 
-**Done when:** `docs/nota-cports.md` contains the table of points with
+**Done when:** `docs/cports-notes.md` contains the table of points with
 file:line, the classification and the estimate.
 
 ### Step 4 — Decision log D-10, D-11, D-12 (+ D-18)
 
-Lightweight ADR format in `docs/decisioni.md`: context, options, decision,
+Lightweight ADR format in `docs/decisions.md`: context, options, decision,
 rationale, consequences, conditions for revision.
 
 - **D-10 base**: comparison Chimera / Oasis / from scratch in the light of
@@ -188,7 +188,7 @@ GitHub Actions:
 ### Step 8 — Closing the phase
 
 1. Review the schedule estimates (§7) with the data from steps 3 and 5.
-2. Go/no-go decision on Chimera, recorded in `docs/decisioni.md`.
+2. Go/no-go decision on Chimera, recorded in `docs/decisions.md`.
 
 ---
 

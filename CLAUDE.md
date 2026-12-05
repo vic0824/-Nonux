@@ -1,8 +1,8 @@
 # Nonux
 
 Linux distribution derived from Chimera, without `/usr` and with a single
-directory for each type of file. Work plan: `docs/fase-0-piano.md`;
-phase 2 order: `docs/fase-2-piano.md`.
+directory for each type of file. Work plan: `docs/phase-0-plan.md`;
+phase 2 order: `docs/phase-2-plan.md`.
 
 ## Layout: non-negotiable rules
 
@@ -38,9 +38,9 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `image/verifica-musl.sh` — checks musl and base-files after the build
   (guide for Vic's laptop with WSL2: `docs/build-wsl2.md`).
 - `image/check-llvm.sh` — checks LLVM without `/usr` after the build
-  (`docs/fase-1-llvm.md`).
+  (`docs/phase-1-llvm.md`).
 - `image/check-root.sh` — checks the basic root (shell, core utilities,
-  apk) without `/usr` after the build (`docs/fase-2-root.md`).
+  apk) without `/usr` after the build (`docs/phase-2-root.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 
 The directories foreseen by the plan and not yet created
@@ -66,7 +66,7 @@ fixing it. Its findings go back to the author; real ones are fixed and
 turned into checks, and the PR says what was tried. When the change cannot
 be built in the cloud, the review reads the code and tests the built
 packages, or lists the tests to run on Vic's laptop. Do not extend the list
-without a new entry in `docs/decisioni.md`.
+without a new entry in `docs/decisions.md`.
 
 ## Commands
 
@@ -79,7 +79,7 @@ tools/usr-inventory/usr_inventory.py cports \
 ```
 
 Building a package with the layout without `/usr` (as a non-root user, see
-`docs/prova-fattibilita.md`):
+`docs/feasibility-test.md`):
 
 ```
 cd cports && CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>
@@ -88,14 +88,16 @@ cd cports && CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>
 ## Conventions
 
 - Documentation, commit messages and pull requests in English (since
-  28 November 2026). Older commits and some file names are in Italian: the
-  history is not rewritten and file names are kept so links do not break.
-- Architectural decisions are recorded in `docs/decisioni.md` with their
+  28 November 2026). Older commits are in Italian: the
+  history is not rewritten. The files in `docs/` were renamed to English on
+  5 December 2026; some script names (`image/verifica-musl.sh`) are still
+  Italian.
+- Architectural decisions are recorded in `docs/decisions.md` with their
   rationale, never only in the code.
 - Patches to package sources: one patch per problem, with a header that
   explains why it is needed and whether it can be proposed upstream.
 - Changes to cports: small and separate from version bumps, to reduce
   conflicts at each sync with Chimera.
-- `docs/nota-cports-cbuild.md` is generated and captures upstream cports at
+- `docs/cports-cbuild-notes.md` is generated and captures upstream cports at
   commit `f4aac13`, before our changes: it is not edited by hand. Updated
   numbers for the submodule are published by the CI.

@@ -1,7 +1,7 @@
 # Phase 1 — LLVM's dependencies without `/usr`
 
-Third step of phase 1, after [`musl` and `base-files`](fase-1-base.md) and
-[LLVM](fase-1-llvm.md): the libraries that LLVM loads at run time, and the
+Third step of phase 1, after [`musl` and `base-files`](phase-1-base.md) and
+[LLVM](phase-1-llvm.md): the libraries that LLVM loads at run time, and the
 two packages that clang needs to build programs, built with
 `CBUILD_TARGET_PREFIX=/`. 1 December 2026.
 
@@ -54,7 +54,7 @@ repositories. The local repository is still where the packages are written
 and where cbuild checks whether a package is already built. A build
 dependency missing from the remote repositories stops the build with an
 error instead of being built for a layout the build root cannot use. The
-rationale is in [`decisioni.md`](decisioni.md), "Build root without Nonux
+rationale is in [`decisions.md`](decisions.md), "Build root without Nonux
 packages".
 
 **No `//` in pkg-config files.** Build systems that write
@@ -107,7 +107,7 @@ Environment: standard Chimera build root, x86_64, 4 cores, non-root user.
    library directories to skip. ncurses has `/share/terminfo` compiled in.
 2. **`base-files` and `musl`** with mimalloc (sources fetched as above).
 3. **`llvm23`** again, with the new cbuild, without LTO (a local change,
-   not committed, as in [`fase-1-llvm.md`](fase-1-llvm.md)): 1 h 23 min. Its
+   not committed, as in [`phase-1-llvm.md`](phase-1-llvm.md)): 1 h 23 min. Its
    build dependencies came from Chimera's repository even though six of
    them were in `packages-nonux`.
 4. **[`image/check-llvm.sh`](../image/check-llvm.sh)**, now without the

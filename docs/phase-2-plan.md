@@ -15,7 +15,7 @@ to rebase at every sync with Chimera.
 ### Step 1 — A basic root without `/usr` (done)
 
 Shell, core utilities, sd-tools and apk, installed by apk alone into an empty
-root. Done on 5 December 2026: [`fase-2-root.md`](fase-2-root.md),
+root. Done on 5 December 2026: [`phase-2-root.md`](phase-2-root.md),
 `image/check-root.sh`.
 
 ### Step 2 — Kernel without initramfs and a manual QEMU boot (next)

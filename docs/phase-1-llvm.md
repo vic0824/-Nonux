@@ -1,15 +1,15 @@
 # Phase 1 — LLVM without `/usr`
 
-Second step of phase 1, after [`musl` and `base-files`](fase-1-base.md):
+Second step of phase 1, after [`musl` and `base-files`](phase-1-base.md):
 `llvm23` built with `CBUILD_TARGET_PREFIX=/`, as a single LLVM installed
 straight into `/bin`, `/lib`, `/include` and `/share` (decision H-7 in
-[`decisioni.md`](decisioni.md)). 29 November 2026.
+[`decisions.md`](decisions.md)). 29 November 2026.
 
 **Status:** the template builds and packages both in the cloud and in a
 full build on Vic's laptop (with flang, MLIR and LTO), and a clang installed
 in a root with no `/usr` compiles and runs C and C++ programs with no extra
 options. After that build, flang and MLIR were dropped from Nonux builds
-(decision H-9 in [`decisioni.md`](decisioni.md)): from now on `llvm23` is
+(decision H-9 in [`decisions.md`](decisions.md)): from now on `llvm23` is
 built without them.
 
 ## Changes to cports
@@ -71,7 +71,7 @@ fix covers the other 48 templates that use `broken_symlinks`.
 
 ### Why a patch and not `-DC_INCLUDE_DIRS=/include`
 
-[`nota-cports.md`](nota-cports.md) (§5) proposed configuring LLVM with
+[`cports-notes.md`](cports-notes.md) (§5) proposed configuring LLVM with
 `-DC_INCLUDE_DIRS=/include` and no patch. Reading the 23.1.6 driver with
 Chimera's patches showed three problems:
 
@@ -103,7 +103,7 @@ links do not).
    `/usr/lib/llvm23/bin`.
 2. **Build of `llvm`** (metapackage): it resolves to the versioned
    subpackages.
-3. **`base-files` and `musl`** rebuilt as in [`fase-1-base.md`](fase-1-base.md),
+3. **`base-files` and `musl`** rebuilt as in [`phase-1-base.md`](phase-1-base.md),
    musl again without mimalloc.
 4. **Check** with [`image/check-llvm.sh`](../image/check-llvm.sh):
 
@@ -128,7 +128,7 @@ links do not).
    time were copied from the build root into the test root: `libz`,
    `libzstd`, `libffi`, `libedit`, `libncursesw` and `libatomic`. Since
    1 December 2026 they are built without `/usr` and the check installs
-   everything with apk ([`fase-1-deps.md`](fase-1-deps.md)).
+   everything with apk ([`phase-1-deps.md`](phase-1-deps.md)).
 
 ## What is proven and what is not
 
@@ -145,7 +145,7 @@ Not proven yet:
 - **scan-build at run time.** The helpers are where the patched scripts
   look for them, but no analysis has been run.
 - ~~The dependencies of LLVM without `/usr`~~: done on 1 December 2026,
-  see [`fase-1-deps.md`](fase-1-deps.md).
+  see [`phase-1-deps.md`](phase-1-deps.md).
 
 ## Build on the laptop
 
@@ -156,7 +156,7 @@ is about half of the full one, which took several hours with LTO.
 ## What is left
 
 1. ~~LLVM's run-time dependencies without `/usr`~~: done, see
-   [`fase-1-deps.md`](fase-1-deps.md).
+   [`phase-1-deps.md`](phase-1-deps.md).
 2. `llvm-bootstrap` stays as in Chimera, in `/usr/lib/llvm-bootstrap` of the
    build root (H-7): it is only used to build, never installed on Nonux.
 3. In cbuild, `cmake.py` still passes `CMAKE_PREFIX_PATH=<sysroot>/usr/lib/llvm<N>`

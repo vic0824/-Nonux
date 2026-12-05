@@ -8,8 +8,8 @@
 
 | Criterion | Status | Where |
 |----------|-------|------|
-| D-10, D-11, D-12 recorded with rationale | Met | [`decisioni.md`](decisioni.md) |
-| The exact place (file and lines) where cports defines the prefix is known | Met | [`nota-cports.md`](nota-cports.md) §2, [`nota-cports-cbuild.md`](nota-cports-cbuild.md) |
+| D-10, D-11, D-12 recorded with rationale | Met | [`decisions.md`](decisions.md) |
+| The exact place (file and lines) where cports defines the prefix is known | Met | [`cports-notes.md`](cports-notes.md) §2, [`cports-cbuild-notes.md`](cports-cbuild-notes.md) |
 
 ## Deliverables
 
@@ -19,7 +19,7 @@
 | Decision log | Done: 13 entries taken, one deferred (H-7) |
 | Repository with `CLAUDE.md`, structure, minimal CI | Done |
 | Technical note on cports | Done |
-| Feasibility test (not foreseen by the plan) | Done, positive outcome: [`prova-fattibilita.md`](prova-fattibilita.md) |
+| Feasibility test (not foreseen by the plan) | Done, positive outcome: [`feasibility-test.md`](feasibility-test.md) |
 | Development environment on the personal machine | **To do**: run `image/check-host.sh` |
 
 ## Why go
@@ -77,7 +77,7 @@ from phases 3 and 4 to phases 1 and 2.
 ## Next steps
 
 1. On the personal machine: `image/check-host.sh`, then
-   `./cbuild binary-bootstrap` and a test build (`prova-fattibilita.md`).
+   `./cbuild binary-bootstrap` and a test build (`feasibility-test.md`).
 2. Phase 1, first goal: `base-files` and `musl` with the new layout, and a
    "hello world" compiled and run in a root without `/usr`.
 3. In parallel: first draft of the boot services in `services/`, tested on a

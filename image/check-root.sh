@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check of the basic root without /usr (Nonux phase 2, docs/fase-2-root.md):
+# Check of the basic root without /usr (Nonux phase 2, docs/phase-2-root.md):
 # a shell, the core utilities and apk itself, installed with apk alone into
 # an empty root.
 #
@@ -139,7 +139,7 @@ done < "$WORK/needed"
 echo "   $nelf ELF files; libraries: $(tr '\n' ' ' < "$WORK/needed")"
 
 echo "== 4. Built-in paths into forbidden directories (for information: each"
-echo "   is explained in docs/fase-2-root.md; Chimera's <paths.h> is an error)"
+echo "   is explained in docs/phase-2-root.md; Chimera's <paths.h> is an error)"
 FPAT='/(usr|sbin|libexec|lib64|var/run|var/lock|var/tmp)(/[A-Za-z0-9_.-]*)*'
 while IFS= read -r f; do
     strings "$f" > "$WORK/str" || fail "strings failed on $f"

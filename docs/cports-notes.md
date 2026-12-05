@@ -10,7 +10,7 @@ regenerated with:
 ```
 tools/usr-inventory/usr_inventory.py <cports> \
     --csv inventario.csv --md riepilogo.md \
-    --core-md docs/nota-cports-cbuild.md \
+    --core-md docs/cports-cbuild-notes.md \
     --packages tools/usr-inventory/minimal.txt
 ```
 
@@ -32,11 +32,11 @@ tools/usr-inventory/usr_inventory.py <cports> \
   scripts and defaults in `/usr/lib/*.d`, in conflict with A-1 and C-3 (§6).
 
 **Indication for D-10:** the data favour Chimera, and the build test
-([`prova-fattibilita.md`](prova-fattibilita.md)) succeeded on three packages.
+([`feasibility-test.md`](feasibility-test.md)) succeeded on three packages.
 
 ## 2. Where the prefix is defined
 
-Full list, line by line: [`nota-cports-cbuild.md`](nota-cports-cbuild.md).
+Full list, line by line: [`cports-cbuild-notes.md`](cports-cbuild-notes.md).
 The places that matter:
 
 | What | File and lines | Content |
@@ -192,7 +192,7 @@ be re-checked on 23.1.6 as packaged by cports):
 
 | Point | Behaviour | What is needed |
 |-------|---------------|------------|
-| C headers | Adds `/include` and then `/usr/include`. If, however, LLVM is configured with `-DC_INCLUDE_DIRS=...`, it uses only that list and skips both. | `-DC_INCLUDE_DIRS=/include` in the template: no patch. **Superseded:** Chimera's patch 0015 drops `/include` on musl, and `C_INCLUDE_DIRS` breaks `--sysroot`; a patch is used instead, see `fase-1-llvm.md` |
+| C headers | Adds `/include` and then `/usr/include`. If, however, LLVM is configured with `-DC_INCLUDE_DIRS=...`, it uses only that list and skips both. | `-DC_INCLUDE_DIRS=/include` in the template: no patch. **Superseded:** Chimera's patch 0015 drops `/include` on musl, and `C_INCLUDE_DIRS` breaks `--sysroot`; a patch is used instead, see `phase-1-llvm.md` |
 | `/usr/local/include` | Always added, before the rest | One-line patch |
 | Libraries | `/lib` and `/usr/lib` added only if they exist (`addPathIfExists`) | Nothing: without `/usr` they disappear by themselves |
 | musl loader | `/lib/ld-musl-<arch>.so.1` | Already compliant |
@@ -242,7 +242,7 @@ options:
    but it is the only path fully consistent with the goals.
 
 Decisions taken after reading the code: D-18 and D-18b in
-[`decisioni.md`](decisioni.md). The description above is outdated on two
+[`decisions.md`](decisions.md). The description above is outdated on two
 points: there are 36 scripts (about 790 lines, mostly wrappers), and the
 chosen path is our own services package, written in phase 2.
 

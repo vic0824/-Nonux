@@ -296,7 +296,7 @@ thread**: the final musl package is done and we move on to LLVM.
 ## Part 4 — Building and checking LLVM
 
 Do this part after part 3. The details of the changes are in
-[`fase-1-llvm.md`](fase-1-llvm.md).
+[`phase-1-llvm.md`](phase-1-llvm.md).
 
 ### 14. Update the repository
 
@@ -356,7 +356,7 @@ Only the parts touched by the new options are compiled again.
 
 The libraries that LLVM loads at run time, plus `libatomic-chimera` and
 `fortify-headers`, which clang uses to build programs. A few minutes in
-all ([`fase-1-deps.md`](fase-1-deps.md)):
+all ([`phase-1-deps.md`](phase-1-deps.md)):
 
 ```
 cd ~/-Nonux/cports
