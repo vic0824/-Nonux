@@ -198,6 +198,7 @@ Then, from the Nonux directory: `image/check-root.sh`. It should end with
 
 1. ~~`apk-tools` and `ca-certificates` built and checked on the laptop~~:
    done on 5 December 2026; their patches apply to 3.0.11 and 20261020.
-2. The rest of the minimal system (dinit, our boot services, util-linux,
-   kmod, the kernel) in the next steps of phase 2.
+2. The rest of the minimal system in the next steps of phase 2, in the
+   order of [`fase-2-piano.md`](fase-2-piano.md): first the kernel and a
+   manual QEMU boot, then dinit and our boot services, then more packages.
 3. Shebangs and scripts that name `/usr/bin` (phase 3, `tools/shebang-fix`).
