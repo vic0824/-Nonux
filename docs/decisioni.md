@@ -24,7 +24,7 @@ repeated here.
 | H-1 | `/tmp` in RAM, `/var/tmp` forbidden | taken |
 | H-7 | Single-version LLVM | taken |
 | H-8 | Shell profile fragments only in `/etc/profile.d` | taken |
-| H-10 | Shells added by packages only in `/etc/shells.d` | proposed |
+| H-10 | Shells added by packages only in `/etc/shells.d` | taken |
 | H-4 | Cross-compilers not packaged | taken |
 | H-5 | Service homes in `/var/lib/<service>` | taken |
 | H-6 | Licences in `/share/licenses/<package>` | taken |
@@ -392,7 +392,7 @@ confirmed on 29 November 2026.
 | H-6 licences | **Taken:** `/share/licenses/<package>` | Like Chimera, without `/usr`. |
 | H-7 LLVM | **Taken (28 November 2026):** a single version, installed directly in `/bin` and `/lib` | Avoids the exception to L-1. If the cost on the `llvm` template is too high, fall back to `/lib/llvm<N>/` as a documented exception. `llvm-bootstrap` stays in its own directory, only on build machines. |
 | H-8 shell profile fragments | **Taken (28 November 2026):** only `/etc/profile.d`; packages that write to `/usr/lib/profile.d` end up there through cbuild's translation | Chimera reads both `/etc/profile.d` and `/usr/lib/profile.d`: it is the same "defaults in `lib`, overrides in `etc`" cascade that D-18 removes for services. It affects two templates, `base-files` and `bash`. |
-| H-10 shells added by packages | **Proposed (4 December 2026):** only `/etc/shells.d`; packages that write to `/usr/lib/shells.d` end up there through cbuild's translation | Same cascade as H-8: Chimera builds `/etc/shells` from `/usr/lib/shells.d` (packages) and `/etc/shells.d` (administrator). `chimerautils` adds `/bin/sh` there; `base-shells`, which writes `/etc/shells`, is not in the basic root yet and needs a trigger without `/usr` when it comes. |
+| H-10 shells added by packages | **Taken (Vittorio, 5 December 2026):** only `/etc/shells.d`; packages that write to `/usr/lib/shells.d` end up there through cbuild's translation | Same cascade as H-8: Chimera builds `/etc/shells` from `/usr/lib/shells.d` (packages) and `/etc/shells.d` (administrator). `chimerautils` adds `/bin/sh` there; `base-shells` writes `/etc/shells` from `/etc/shells.d` with its own trigger without `/usr` (`scripts-nonux`). |
 | H-9 flang and MLIR | **Taken (29 November 2026):** not built; `llvm23` and `llvm` drop them when `CBUILD_TARGET_PREFIX=/` is set | They roughly double the LLVM build (hours on the laptop) for features nobody needs yet, and nothing else in cports uses them (`openblas` has only a FIXME for flang). They can come back by removing one condition in the two templates; the flang-rt fix for `/include` stays in place for that. |
 
 ### H-7 in practice (29 November 2026)
