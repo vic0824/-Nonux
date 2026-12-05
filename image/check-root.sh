@@ -15,7 +15,7 @@
 # sudo is used only to install into the test root with apk, so that the
 # package scripts and triggers run as they would on a real system.
 #
-# The test root is $CHECK_ROOT, by default ~/.cache/nonux/radice-base; it is
+# The test root is $CHECK_ROOT, by default ~/.cache/nonux/base-root; it is
 # deleted and recreated, so it must be empty or an earlier test root.
 #
 # WITHOUT_APK=1 leaves out apk-tools and ca-certificates, for a machine that
@@ -34,7 +34,7 @@ REPO="$CPORTS/packages-nonux/main"
 ARCH=x86_64
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nonux"
 mkdir -p "$CACHE"
-ROOT="${CHECK_ROOT:-$CACHE/radice-base}"
+ROOT="${CHECK_ROOT:-$CACHE/base-root}"
 # never delete something that is not an earlier test root
 if [ -d "$ROOT" ] && [ -n "$(ls -A "$ROOT")" ] && [ ! -d "$ROOT/lib/apk/db" ]; then
     fail "$ROOT is not empty and is not a test root: choose another CHECK_ROOT"

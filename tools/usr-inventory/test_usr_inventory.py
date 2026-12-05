@@ -20,7 +20,7 @@ def make_tree(root):
         'configure_args = ["--with-x=/usr"]\n'
         'self.take("usr/bin/foo")\n'
         'env = {"X": "/usr/lib/foo"}\n'
-        'user = "nobody"  # non è un percorso\n'
+        'user = "nobody"  # not a path\n'
         'pkgname = "libusrsctp"\n',
     )
     w("main/foo/patches/a.patch", "--- a/usr/x\n+++ b/usr/x\n-old /usr/a\n+new /usr/b\n")
@@ -54,7 +54,7 @@ def test_cli_outputs(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
     pk = out / "pk.txt"
-    pk.write_text("# commento\nmain/foo\nmain/clean\nmain/missing\n")
+    pk.write_text("# comment\nmain/foo\nmain/clean\nmain/missing\n")
     rc = ui.main(
         [
             str(tmp_path),
@@ -70,6 +70,6 @@ def test_cli_outputs(tmp_path):
     md = (out / "i.md").read_text()
     assert "| main/foo | 1 | 1 | 1 | 1 | 1 | 5 |" in md
     assert "| main/clean | | | | | | 0 |" in md
-    assert "| main/missing | | | | | | assente |" in md
+    assert "| main/missing | | | | | | missing |" in md
     core = (out / "c.md").read_text()
     assert "`src/cbuild/util/meson.py:2`" in core
