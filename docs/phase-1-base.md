@@ -22,7 +22,7 @@ build stays identical to Chimera's.
   from cbuild, as for the other autotools packages. Without `/usr` the loader
   and `libc.so` both live in `/lib`, so the temporary symlink `lib → usr/lib`
   that Chimera creates during installation is not needed.
-- **Patch `musl/patches-nonux/0001-percorsi-senza-usr.patch`.** Removes
+- **Patch `musl/patches-nonux/0001-paths-without-usr.patch`.** Removes
   `/usr`, `/sbin`, `/var/run` and `/var/tmp` from the paths hard-coded in
   musl's source:
 
@@ -71,16 +71,16 @@ non-root user, `CBUILD_TARGET_PREFIX=/`.
    is no forbidden path, except in `profile.path`, which names them to remove
    them from the `PATH`.
 4. **Hello world**: a program and a shared library compiled with cbuild's
-   clang 23 (`--sysroot=<root>`), run with `chroot` (the program prints in
-   Italian):
+   clang 23 (`--sysroot=<root>`), run with `chroot` (the messages, in Italian
+   at the time, are shown here as `check-musl.sh` now prints them):
 
    ```
-   ciao da Nonux
+   hello from Nonux
    _CS_PATH=/bin _PATH_DEFPATH=/bin
-   libsaluto.so trovata in /lib
+   libhello.so found in /lib
    ```
 
-   `ldd` resolves `libsaluto.so` and `libc.so` in `/lib`, `getconf PATH`
+   `ldd` resolves `libhello.so` and `libc.so` in `/lib`, `getconf PATH`
    gives `/bin`.
 
 ### What came out
@@ -103,7 +103,7 @@ non-root user, `CBUILD_TARGET_PREFIX=/`.
 1. **musl with mimalloc**, that is the real package, on the personal machine
    or with the mimalloc sources placed by hand in `sources/musl-1.2.6/`.
    Procedure for Windows with WSL2 and check script: `build-wsl2.md` and
-   `image/verifica-musl.sh`.
+   `image/check-musl.sh`.
 2. **clang looking in `/include`**: a change to the `llvm23` template. It is
    the next piece of phase 1, with a single LLVM version (H-7).
 3. **Lint of `base-files`.** cbuild does not check this package; a check is

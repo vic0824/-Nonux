@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  verifiche:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Strumenti
+      - name: Tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq mandoc
@@ -31,23 +31,23 @@ jobs:
       - name: Test
         run: python3 -m pytest -q tools
 
-      - name: Pagina man
+      - name: Man page
         run: mandoc -Tlint -Wwarning docs/man/hier.7
 
-      - name: Script di shell
+      - name: Shell scripts
         run: for f in image/*.sh; do sh -n "$f"; done
 
-      - name: Inventario di /usr in cports
+      - name: Inventory of /usr in cports
         run: |
-          mkdir -p inventario
+          mkdir -p usr-inventory
           tools/usr-inventory/usr_inventory.py cports \
-            --csv inventario/inventario.csv \
-            --md inventario/riepilogo.md \
-            --core-md inventario/cbuild.md \
+            --csv usr-inventory/usr-inventory.csv \
+            --md usr-inventory/summary.md \
+            --core-md usr-inventory/cbuild.md \
             --packages tools/usr-inventory/minimal.txt
-          cat inventario/riepilogo.md >> "$GITHUB_STEP_SUMMARY"
+          cat usr-inventory/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: inventario-usr
-          path: inventario/
+          name: usr-inventory
+          path: usr-inventory/

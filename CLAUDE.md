@@ -35,7 +35,7 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `tools/usr-inventory/` — inventory of the references to `/usr` in cports.
 - `tools/tests/` — tests of the specification.
 - `image/check-host.sh` — checks the requirements of the development machine.
-- `image/verifica-musl.sh` — checks musl and base-files after the build
+- `image/check-musl.sh` — checks musl and base-files after the build
   (guide for Vic's laptop with WSL2: `docs/build-wsl2.md`).
 - `image/check-llvm.sh` — checks LLVM without `/usr` after the build
   (`docs/phase-1-llvm.md`).
@@ -89,9 +89,8 @@ cd cports && CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>
 
 - Documentation, commit messages and pull requests in English (since
   28 November 2026). Older commits are in Italian: the
-  history is not rewritten. The files in `docs/` were renamed to English on
-  5 December 2026; some script names (`image/verifica-musl.sh`) are still
-  Italian.
+  history is not rewritten. File, script and variable names were renamed
+  to English on 5 December 2026.
 - Architectural decisions are recorded in `docs/decisions.md` with their
   rationale, never only in the code.
 - Patches to package sources: one patch per problem, with a header that

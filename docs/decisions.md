@@ -614,7 +614,7 @@ cryptography, TLS and SSH.
   this.
 - Vittorio does not have to read clang C++ patches line by line: the tests
   are the evidence.
-- Findings become lasting checks in `check-llvm.sh`, `verifica-musl.sh` and
+- Findings become lasting checks in `check-llvm.sh`, `check-musl.sh` and
   later the D-23 run.
 - Limited to a short list of areas, so most PRs are not slowed down.
 

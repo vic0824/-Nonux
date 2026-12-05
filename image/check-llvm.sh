@@ -16,10 +16,11 @@ set -eu
 CPORTS="$(cd "${1:-$(dirname "$0")/../cports}" && pwd)"
 REPO="$CPORTS/packages-nonux/main"
 ARCH=x86_64
+# The test root is $CHECK_LLVM_ROOT, by default ~/.cache/nonux/llvm-root.
 # Not in /tmp: on WSL it is a small tmpfs, and the root takes a few GB.
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nonux"
 mkdir -p "$CACHE"
-ROOT="${RADICE:-$CACHE/radice-llvm}"
+ROOT="${CHECK_LLVM_ROOT:-$CACHE/llvm-root}"
 WORK="$(mktemp -d "${TMPDIR:-$CACHE}/check-llvm.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 APK="$(command -v "${CBUILD_APK_PATH:-apk}")"
@@ -108,19 +109,19 @@ run /bin/clang -print-search-dirs | tee "$WORK/dirs.txt"
 if grep -q '/usr' "$WORK/dirs.txt"; then echo "ERROR: /usr in the search dirs"; exit 1; fi
 
 echo "== 5. C and C++ programs built inside the root, with no options"
-cat > "$WORK/ciao.c" <<'C'
+cat > "$WORK/hello.c" <<'C'
 #include <stdio.h>
-int main(void) { puts("C: ciao da Nonux"); return 0; }
+int main(void) { puts("C: hello from Nonux"); return 0; }
 C
-cat > "$WORK/ciao.cpp" <<'CPP'
+cat > "$WORK/hello.cpp" <<'CPP'
 #include <iostream>
 #include <string>
-int main() { std::string s = "C++: ciao da Nonux"; std::cout << s << '\n'; }
+int main() { std::string s = "C++: hello from Nonux"; std::cout << s << '\n'; }
 CPP
-run /bin/clang -O2 -o ciao ciao.c
-run /bin/clang++ -O2 -o ciaoxx ciao.cpp
-run /w/ciao
-run /w/ciaoxx
-run /lib/ld-musl-x86_64.so.1 --list /w/ciaoxx
+run /bin/clang -O2 -o hello hello.c
+run /bin/clang++ -O2 -o helloxx hello.cpp
+run /w/hello
+run /w/helloxx
+run /lib/ld-musl-x86_64.so.1 --list /w/helloxx
 
 echo "== All good. The test root stays in $ROOT; remove it with: sudo rm -rf $ROOT"

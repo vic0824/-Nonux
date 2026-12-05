@@ -219,21 +219,19 @@ cd ~/-Nonux
 image/check-host.sh
 ```
 
-For now the sections **Sistema** (System) and **Compilazione dei pacchetti
-(cbuild)** (Package builds) are what count: every line must start with
-`ok`. These are normal:
+For now the sections **System** and **Building packages (cbuild)** are what
+count: every line must start with `ok`. These are normal:
 
-- `avviso memoria: ... (cbuild consiglia 2 GB per thread ...)`: with 12 GB
+- `warning memory: ... (cbuild recommends 2 GB per thread ...)`: with 12 GB
   we do not reach 2 GB per thread. It does not matter for musl; for LLVM the
   number of jobs will be reduced.
-- `avviso WSL2: ... controllare lo spazio libero su C: da Windows`: you
-  already did that in step 1.
-- The `MANCA` (missing) lines in the sections **Macchina virtuale** (virtual
-  machine: KVM, QEMU, EFI firmware) and **Documentazione e test**
-  (documentation and tests): they are needed from phase 2.
+- `warning WSL2: ... check the free space on C: from Windows`: you already
+  did that in step 1.
+- The `MISSING` lines in the sections **Virtual machine** (KVM, QEMU, EFI
+  firmware) and **Documentation and tests**: they are needed from phase 2.
 
-If a line in **Compilazione dei pacchetti** says `MANCA`, copy it to me in
-the thread.
+If a line in **Building packages** says `MISSING`, copy it to me in the
+thread.
 
 ## Part 3 — Building and checking musl
 
@@ -257,39 +255,39 @@ CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/musl
 ```
 
 While building musl, cbuild downloads musl and mimalloc. In the list of
-patches, the last one must be `patching: 0001-percorsi-senza-usr.patch`.
+patches, the last one must be `patching: 0001-paths-without-usr.patch`.
 
 ### 13. Check
 
 ```
 cd ~/-Nonux
-image/verifica-musl.sh
+image/check-musl.sh
 ```
 
-The script installs the packages into an empty root (`/tmp/radice-nonux`),
+The script installs the packages into an empty root (`/tmp/nonux-musl-root`),
 checks the directories and the libc, compiles a small program with cbuild's
 clang and runs it in that root. It asks for the password for the steps that
 use `sudo`.
 
-Expected result (the script's messages are in Italian):
+Expected result:
 
 ```
-== 2. Cartelle nella radice (attese: bin boot dev etc home include lib mnt proc root run share sys tmp var)
+== 2. Directories in the root (expected: bin boot dev etc home include lib mnt proc root run share sys tmp var)
 bin boot dev etc home include lib mnt proc root run share sys tmp var
-== 3. Percorsi vietati nella libc (atteso: nessuna riga)
-   allocatore: mimalloc (c'è anche musl-mallocng)
-== 4. Programma di prova compilato con il clang di cbuild
-== 5. Esecuzione nella radice (attese tre righe, l'ultima 'libsaluto.so trovata in /lib')
-ciao da Nonux
+== 3. Forbidden paths in the libc (expected: no lines)
+   allocator: mimalloc (musl-mallocng is there too)
+== 4. Test program built with cbuild's clang
+== 5. Running in the root (expected: three lines, the last 'libhello.so found in /lib')
+hello from Nonux
 _CS_PATH=/bin _PATH_DEFPATH=/bin
-libsaluto.so trovata in /lib
+libhello.so found in /lib
 	/lib/ld-musl-x86_64.so.1 (0x...)
-	libsaluto.so => /lib/libsaluto.so (0x...)
+	libhello.so => /lib/libhello.so (0x...)
 	libc.so => /lib/ld-musl-x86_64.so.1 (0x...)
-== Tutto a posto.
+== All good.
 ```
 
-The line that matters most is `allocatore: mimalloc`: it is the one that
+The line that matters most is `allocator: mimalloc`: it is the one that
 could not be obtained in the cloud. If it appears, **tell me in the
 thread**: the final musl package is done and we move on to LLVM.
 
@@ -380,7 +378,7 @@ image/check-llvm.sh
 
 The script checks that the packages contain no `/usr`, installs LLVM and
 its dependencies with apk alone in an empty root
-(`~/.cache/nonux/radice-llvm`, not in `/tmp`, which WSL keeps in a RAM disk
+(`~/.cache/nonux/llvm-root`, not in `/tmp`, which WSL keeps in a RAM disk
 of a few GB), checks that every library the programs need is there, and
 compiles and runs a C and a C++ program with clang, without any option. It
 asks for the password for `sudo`. Expected end:
@@ -393,8 +391,8 @@ asks for the password for `sudo`. Expected end:
 End of search list.
 ...
 == 5. C and C++ programs built inside the root, with no options
-C: ciao da Nonux
-C++: ciao da Nonux
+C: hello from Nonux
+C++: hello from Nonux
 ...
 == All good.
 ```

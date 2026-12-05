@@ -1,4 +1,4 @@
-# Pacchetti del sistema minimo (fase 2), in forma repo/nome.
+# Packages of the minimal system (phase 2), as repo/name.
 main/base-files
 main/musl
 main/linux-headers

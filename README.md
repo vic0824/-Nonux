@@ -145,7 +145,7 @@ All decisions, with their reasons, are recorded in
 | `tools/usr-inventory/` | Inventory of `/usr` references in cports |
 | `tools/tests/` | Tests for the specification (`hier.md`, `hier.toml` and `hier.7` must agree) |
 | `image/check-host.sh` | Checks that a development machine has what the build needs |
-| `image/verifica-musl.sh` | Checks musl and `base-files` after a build |
+| `image/check-musl.sh` | Checks musl and `base-files` after a build |
 | `image/check-llvm.sh` | Checks LLVM and its dependencies after a build: no `/usr` in the packages, clang works in a root installed with apk alone |
 | `.github/workflows/ci.yml` | CI: lint, tests, man page, shell syntax, `/usr` inventory |
 
@@ -167,7 +167,7 @@ cd cports
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/base-files
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/musl
 cd ..
-image/verifica-musl.sh
+image/check-musl.sh
 
 cd cports
 CBUILD_TARGET_PREFIX=/ ./cbuild -K -r packages-nonux -j 6 pkg main/llvm23

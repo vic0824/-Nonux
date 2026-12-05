@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Inventario dei riferimenti a /usr in un checkout di cports.
+"""Inventory of the references to /usr in a cports checkout.
 
-Uso:
+Usage:
     usr_inventory.py CPORTS_DIR [--csv FILE] [--md FILE]
                      [--core-md FILE] [--packages FILE]
 
-Scansiona cbuild, i template e i file che li accompagnano (patch, files/),
-classifica ogni riga che cita `usr` e produce un CSV completo, un riepilogo
-in Markdown e l'elenco file:riga dei punti in cbuild.
+Scans cbuild, the templates and the files that come with them (patches,
+files/), classifies every line that mentions `usr` and produces a full CSV,
+a Markdown summary and the file:line list of the places in cbuild.
 
-Categorie:
-    A   cbuild: build style, util, hook, profili (da rendere parametrico)
-    B   cbuild: helper dei template in core/template.py
-    C   template: percorso letterale relativo al destdir ("usr/bin/foo")
-    D1  template: argomento di configurazione (--foo=/usr..., -DFOO=/usr...)
-    D2  template: percorso assoluto in altra logica (env, sed, symlink, ...)
-    E   patch: righe aggiunte che contengono /usr
-    G   file ausiliari del pacchetto (files/, script, servizi)
+Categories:
+    A   cbuild: build styles, utils, hooks, profiles (to be parametrized)
+    B   cbuild: template helpers in core/template.py
+    C   template: literal path relative to the destdir ("usr/bin/foo")
+    D1  template: configure argument (--foo=/usr..., -DFOO=/usr...)
+    D2  template: absolute path in other logic (env, sed, symlink, ...)
+    E   patch: added lines that contain /usr
+    G   auxiliary package files (files/, scripts, services)
 """
 
 import argparse
@@ -26,7 +26,7 @@ import pathlib
 import re
 import sys
 
-# `usr` come componente di percorso: "/usr", "usr/...", oppure la stringa "usr"
+# `usr` as a path component: "/usr", "usr/...", or the string "usr"
 USR = re.compile(r"""(?<![\w.-])/?usr/|(?<![\w.-])/usr\b|["']usr["']""")
 REL_LITERAL = re.compile(r"""["']usr(/|["'])""")
 CFG_ARG = re.compile(r"""=\s*/?usr\b|=\{?[\w.]*\}?/usr\b""")
@@ -34,13 +34,13 @@ CFG_ARG = re.compile(r"""=\s*/?usr\b|=\{?[\w.]*\}?/usr\b""")
 REPOS = ("main", "user")
 
 DESCR = {
-    "A": "cbuild: build style, util, hook, profili",
-    "B": "cbuild: helper dei template (core/template.py)",
-    "C": "template: percorso letterale relativo al destdir",
-    "D1": "template: argomento di configurazione",
-    "D2": "template: percorso assoluto in altra logica",
-    "E": "patch: righe aggiunte con /usr",
-    "G": "file ausiliari del pacchetto",
+    "A": "cbuild: build styles, utils, hooks, profiles",
+    "B": "cbuild: template helpers (core/template.py)",
+    "C": "template: literal path relative to the destdir",
+    "D1": "template: configure argument",
+    "D2": "template: absolute path in other logic",
+    "E": "patch: added lines with /usr",
+    "G": "auxiliary package files",
 }
 
 Hit = collections.namedtuple("Hit", "cat pkg path line text")
@@ -89,7 +89,7 @@ def scan(root):
         if not base.is_dir():
             continue
         for d in sorted(base.iterdir()):
-            # i sottopacchetti sono symlink alla cartella del principale
+            # subpackages are symlinks to the main package's directory
             if d.is_symlink() or not d.is_dir():
                 continue
             pkg = f"{repo}/{d.name}"
@@ -117,16 +117,16 @@ def count_packages(root):
 
 
 def summary_md(hits, totals, wanted):
-    out = ["## Riepilogo per categoria", ""]
-    out += ["| Cat. | Descrizione | Righe | File | Pacchetti |", "|---|---|---:|---:|---:|"]
+    out = ["## Summary by category", ""]
+    out += ["| Cat. | Description | Lines | Files | Packages |", "|---|---|---:|---:|---:|"]
     for cat, descr in DESCR.items():
         hs = [h for h in hits if h.cat == cat]
         out.append(
             f"| {cat} | {descr} | {len(hs)} | {len({h.path for h in hs})} "
             f"| {len({h.pkg for h in hs if h.pkg}) or '—'} |"
         )
-    out += ["", "## Pacchetti toccati", ""]
-    out += ["| Repo | Template | Con almeno un riferimento | Solo categoria C |", "|---|---:|---:|---:|"]
+    out += ["", "## Packages affected", ""]
+    out += ["| Repo | Templates | With at least one reference | Category C only |", "|---|---:|---:|---:|"]
     bypkg = collections.defaultdict(collections.Counter)
     for h in hits:
         if h.pkg:
@@ -137,13 +137,13 @@ def summary_md(hits, totals, wanted):
         out.append(f"| {repo} | {tot} | {len(mine)} | {only_c} |")
 
     if wanted:
-        out += ["", "## Pacchetti del sistema minimo", ""]
-        out += ["| Pacchetto | C | D1 | D2 | E | G | Totale |", "|---|---:|---:|---:|---:|---:|---:|"]
+        out += ["", "## Packages of the minimal system", ""]
+        out += ["| Package | C | D1 | D2 | E | G | Total |", "|---|---:|---:|---:|---:|---:|---:|"]
         tot = collections.Counter()
         for name in wanted:
             c = bypkg.get(name)
             if c is None:
-                state = "assente" if name not in ALL_PKGS else "0"
+                state = "missing" if name not in ALL_PKGS else "0"
                 out.append(f"| {name} | | | | | | {state} |")
                 continue
             tot.update(c)
@@ -152,19 +152,19 @@ def summary_md(hits, totals, wanted):
                 f"| {c['G']} | {sum(c.values())} |"
             )
         out.append(
-            f"| **Totale** | {tot['C']} | {tot['D1']} | {tot['D2']} | {tot['E']} "
+            f"| **Total** | {tot['C']} | {tot['D1']} | {tot['D2']} | {tot['E']} "
             f"| {tot['G']} | {sum(tot.values())} |"
         )
 
-    out += ["", "## I 20 pacchetti con più riferimenti", ""]
-    out += ["| Pacchetto | Righe |", "|---|---:|"]
+    out += ["", "## The 20 packages with the most references", ""]
+    out += ["| Package | Lines |", "|---|---:|"]
     top = sorted(bypkg.items(), key=lambda kv: -sum(kv[1].values()))[:20]
     out += [f"| {p} | {sum(c.values())} |" for p, c in top]
     return "\n".join(out) + "\n"
 
 
 def core_md(hits):
-    out = ["| Cat. | File:riga | Testo |", "|---|---|---|"]
+    out = ["| Cat. | File:line | Text |", "|---|---|---|"]
     for h in hits:
         if h.cat in ("A", "B"):
             text = h.text.replace("|", "\\|")
@@ -181,12 +181,12 @@ def main(argv=None):
     ap.add_argument("--csv", type=pathlib.Path)
     ap.add_argument("--md", type=pathlib.Path)
     ap.add_argument("--core-md", type=pathlib.Path)
-    ap.add_argument("--packages", type=pathlib.Path, help="elenco pacchetti, uno per riga")
+    ap.add_argument("--packages", type=pathlib.Path, help="list of packages, one per line")
     args = ap.parse_args(argv)
 
     root = args.cports.resolve()
     if not (root / "src" / "cbuild").is_dir():
-        ap.error(f"{root} non sembra un checkout di cports")
+        ap.error(f"{root} does not look like a cports checkout")
 
     hits = list(scan(root))
     totals = count_packages(root)

@@ -1,36 +1,36 @@
 #!/bin/sh
-# Verifica che la macchina abbia quello che serve per compilare e provare
-# Nonux (fase 0, step 6). Non modifica nulla.
+# Checks that the machine has what is needed to build and try Nonux
+# (phase 0, step 6). It changes nothing.
 #
-# Uso: image/check-host.sh [CARTELLA_DI_LAVORO]
-# La cartella di lavoro è quella in cui si controlla lo spazio libero
-# (predefinita: la cartella corrente).
+# Usage: image/check-host.sh [WORK_DIR]
+# The work directory is the one whose free space is checked
+# (default: the current directory).
 
 workdir=${1:-.}
 fail=0
 warn=0
 
 ok()   { printf '  ok      %s\n' "$1"; }
-bad()  { printf '  MANCA   %s\n' "$1"; fail=$((fail + 1)); }
-note() { printf '  avviso  %s\n' "$1"; warn=$((warn + 1)); }
+bad()  { printf '  MISSING %s\n' "$1"; fail=$((fail + 1)); }
+note() { printf '  warning %s\n' "$1"; warn=$((warn + 1)); }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
 need() {
-    # need COMANDO DESCRIZIONE
+    # need COMMAND DESCRIPTION
     if have "$1"; then ok "$2 ($1)"; else bad "$2 ($1)"; fi
 }
 
-echo "Sistema"
+echo "System"
 if [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ]; then
     ok "Linux x86_64"
 else
-    bad "Linux x86_64 (trovato: $(uname -s) $(uname -m))"
+    bad "Linux x86_64 (found: $(uname -s) $(uname -m))"
 fi
 if [ "$(id -u)" -ne 0 ]; then
-    ok "utente non root (cbuild non gira da root)"
+    ok "non-root user (cbuild does not run as root)"
 else
-    bad "utente non root: cbuild non gira da root"
+    bad "non-root user: cbuild does not run as root"
 fi
 
 mem_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null)
@@ -38,9 +38,9 @@ cpus=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
 if [ -n "$mem_kb" ]; then
     mem_gb=$((mem_kb / 1024 / 1024))
     if [ "$mem_kb" -ge $((cpus * 2 * 1024 * 1024)) ]; then
-        ok "memoria: ${mem_gb} GB per ${cpus} thread"
+        ok "memory: ${mem_gb} GB for ${cpus} threads"
     else
-        note "memoria: ${mem_gb} GB per ${cpus} thread (cbuild consiglia 2 GB per thread: ridurre i job)"
+        note "memory: ${mem_gb} GB for ${cpus} threads (cbuild recommends 2 GB per thread: reduce the jobs)"
     fi
 fi
 
@@ -48,56 +48,56 @@ free_kb=$(df -Pk "$workdir" 2>/dev/null | awk 'NR == 2 {print $4}')
 if [ -n "$free_kb" ]; then
     free_gb=$((free_kb / 1024 / 1024))
     if [ "$free_gb" -ge 100 ]; then
-        ok "spazio libero in $workdir: ${free_gb} GB"
+        ok "free space in $workdir: ${free_gb} GB"
     else
-        bad "spazio libero in $workdir: ${free_gb} GB (servono almeno 100 GB)"
+        bad "free space in $workdir: ${free_gb} GB (at least 100 GB are needed)"
     fi
 else
-    bad "impossibile leggere lo spazio libero in $workdir"
+    bad "cannot read the free space in $workdir"
 fi
 case "$(uname -r)" in
     *[Mm]icrosoft*)
-        note "WSL2: il disco virtuale cresce dentro C:, controllare lo spazio libero su C: da Windows"
+        note "WSL2: the virtual disk grows inside C:, check the free space on C: from Windows"
         case "$(realpath "$workdir")" in
-            /mnt/*) bad "WSL2: $workdir è un disco di Windows, lavorare nella home di Linux" ;;
+            /mnt/*) bad "WSL2: $workdir is a Windows disk, work in the Linux home" ;;
         esac
         ;;
 esac
 
-echo "Compilazione dei pacchetti (cbuild)"
+echo "Building packages (cbuild)"
 need git "git"
 need bwrap "bubblewrap"
-need openssl "openssl (generazione delle chiavi)"
+need openssl "openssl (key generation)"
 if have python3 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then
     ok "Python $(python3 -c 'import platform; print(platform.python_version())')"
 else
-    bad "Python 3.12 o successivo"
+    bad "Python 3.12 or later"
 fi
 if have apk && apk --version 2>/dev/null | grep -q 'apk-tools 3'; then
     ok "apk-tools 3 ($(command -v apk))"
 else
-    bad "apk-tools 3 (binario statico: https://repo.chimera-linux.org/apk/latest/)"
+    bad "apk-tools 3 (static binary: https://repo.chimera-linux.org/apk/latest/)"
 fi
 if have ruff || { have flake8 && have black; }; then
-    ok "linter e formatter Python (ruff, oppure flake8 e black)"
+    ok "Python linter and formatter (ruff, or flake8 and black)"
 else
-    bad "linter e formatter Python (ruff, oppure flake8 e black)"
+    bad "Python linter and formatter (ruff, or flake8 and black)"
 fi
 if have bwrap && bwrap --unshare-all --ro-bind / / true 2>/dev/null; then
-    ok "namespace utente utilizzabili da bubblewrap"
+    ok "user namespaces usable by bubblewrap"
 else
-    bad "namespace utente: bwrap non riesce a creare un ambiente isolato"
+    bad "user namespaces: bwrap cannot create a sandbox"
 fi
 
-echo "Macchina virtuale"
+echo "Virtual machine"
 if [ -c /dev/kvm ]; then
     if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-        ok "KVM accessibile"
+        ok "KVM accessible"
     else
-        bad "KVM presente ma non accessibile (aggiungere l'utente al gruppo kvm)"
+        bad "KVM present but not accessible (add the user to the kvm group)"
     fi
 else
-    bad "KVM (/dev/kvm non esiste: virtualizzazione disattivata o modulo non caricato)"
+    bad "KVM (/dev/kvm does not exist: virtualization disabled or module not loaded)"
 fi
 need qemu-system-x86_64 "QEMU"
 need qemu-img "qemu-img"
@@ -114,12 +114,12 @@ do
     [ -r "$f" ] && ovmf=$f && break
 done
 if [ -n "$ovmf" ]; then
-    ok "firmware EFI: $ovmf"
+    ok "EFI firmware: $ovmf"
 else
-    bad "firmware EFI OVMF (pacchetto ovmf o edk2-ovmf)"
+    bad "OVMF EFI firmware (package ovmf or edk2-ovmf)"
 fi
 
-echo "Documentazione e test"
+echo "Documentation and tests"
 need mandoc "mandoc"
 if have python3 && python3 -c 'import pytest' 2>/dev/null; then
     ok "pytest"
@@ -129,8 +129,8 @@ fi
 
 echo
 if [ "$fail" -eq 0 ]; then
-    echo "Tutto presente (avvisi: $warn)."
+    echo "Everything present (warnings: $warn)."
 else
-    echo "Mancano $fail requisiti (avvisi: $warn)."
+    echo "$fail requirements missing (warnings: $warn)."
 fi
 [ "$fail" -eq 0 ]

@@ -9,7 +9,7 @@ regenerated with:
 
 ```
 tools/usr-inventory/usr_inventory.py <cports> \
-    --csv inventario.csv --md riepilogo.md \
+    --csv usr-inventory.csv --md summary.md \
     --core-md docs/cports-cbuild-notes.md \
     --packages tools/usr-inventory/minimal.txt
 ```
@@ -83,7 +83,7 @@ The places that matter:
 
 ### Packages of the minimal system
 
-| Package | C | D1 | D2 | E | G | Totale |
+| Package | C | D1 | D2 | E | G | Total |
 |---|---:|---:|---:|---:|---:|---:|
 | main/base-files | 19 | 0 | 0 | 0 | 22 | 41 |
 | main/musl | 18 | 1 | 0 | 1 | 0 | 20 |
