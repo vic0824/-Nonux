@@ -32,7 +32,7 @@ repeated here.
 | D-24 | Read-only root, one writable mount for changing state | rejected |
 | D-25 | Published measurements: image size, boot time, idle RAM | taken, phase 3 |
 | D-26 | Adversarial review of risky patches | taken |
-| D-27 | Build dependencies at the version Chimera publishes | proposed |
+| D-27 | Build dependencies at the version Chimera publishes | taken |
 | D-28 | Nonux's `<paths.h>` ahead of the build root's headers | proposed |
 
 Reference data: [`nota-cports.md`](nota-cports.md) and
@@ -436,7 +436,7 @@ from `packages-nonux`.
 
 ### D-27 — Build dependencies at the version Chimera publishes (4 December 2026)
 
-**Status:** proposed.
+**Status:** taken (Vittorio, 5 December 2026).
 
 **Context.** The rule above says "at the same version". The fork's templates
 are those of upstream commit `f4aac13` (26 November), and Chimera has
