@@ -160,7 +160,9 @@ jobs:
           curl -fsSL https://repo.chimera-linux.org/apk/latest/sha256sums.txt |
             grep ' apk-x86_64.static$' | sha256sum -c -
           sudo install -m 755 apk-x86_64.static /usr/local/bin/apk
+          # see .github/ci/setup-cbuild.sh
           sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo aa-teardown >/dev/null 2>&1 || :
           # KVM for the boots, when the runner has it
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
             sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
