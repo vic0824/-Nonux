@@ -39,7 +39,9 @@ Done on 5 December 2026, in the cloud and on Vic's laptop:
 whatever failed on the way (paths, missing drivers, devices) is written down
 with how it was fixed or why it is left for later.
 
-### Step 3 — Our own boot services (D-18b), tested on that image (next)
+### Step 3 — Our own boot services (D-18b), tested on that image (in progress)
+
+Work and results: [`phase-2-services.md`](phase-2-services.md).
 
 1. dinit, and only the packages the services need to bring the system up
    (for example `util-linux` for mounting, `kmod` for modules).
@@ -59,6 +61,10 @@ image again.
 ## What does not change
 
 - The automated QEMU boot test in CI (D-23) and the measurements (D-25) stay
-  in phase 3. The boots of phase 2 are manual, on Vic's machines.
+  in phase 3. The boots of phase 2 are checked on Vic's laptop; since step 3
+  they also run on GitHub (`.github/workflows/boot.yml`), because long runs
+  go there (5 December 2026). That workflow builds everything from source:
+  it is not yet D-23, which needs a published package repository and the
+  forbidden-path tracer.
 - Risky changes still get the adversarial review (D-26), including the boot
   services in `services/` and the check scripts in `image/`.
