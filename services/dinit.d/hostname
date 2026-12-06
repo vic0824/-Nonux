@@ -2,4 +2,4 @@
 # EXCEPTIONS.md).
 type = scripted
 command = /lib/nonux-services/hostname
-depends-on: tmpfiles
+waits-for: tmpfiles

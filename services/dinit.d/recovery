@@ -1,0 +1,7 @@
+# A root shell on the console, after asking root's password: what dinit
+# offers ("recovery") when the boot fails, and what the kernel option
+# "single" starts instead of boot.
+type = process
+command = /bin/sulogin
+restart = false
+options: runs-on-console

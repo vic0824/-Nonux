@@ -139,7 +139,10 @@ cp "$KERNEL" "$WORK/vmlinuz"
 # for root, set by the root's own chpasswd (shadow and PAM, D-30).
 echo "== 1b. Configuration: getty on ttyS0, root's password"
 sudo ln -sfn ../getty-ttyS0 "$ROOT/etc/dinit.d/boot.d/getty-ttyS0"
-printf 'root:%s\n' "$ROOT_PASSWORD" | sudo chroot "$ROOT" /bin/chpasswd ||
+# -c: chpasswd hashes the password itself. Through PAM it would use
+# /etc/pam.d/chpasswd, which shadow's template copies from chage's
+# (password: pam_permit only): it exits 0 and sets nothing
+printf 'root:%s\n' "$ROOT_PASSWORD" | sudo chroot "$ROOT" /bin/chpasswd -c SHA512 ||
     fail "chpasswd in the root failed"
 sudo grep -q '^root:\$' "$ROOT/etc/shadow" || fail "root has no password hash"
 
@@ -201,7 +204,47 @@ if [ "$CHECK" = 0 ]; then
     # shellcheck disable=SC2086
     qemu-system-x86_64 $ACCEL -m 1024 -smp 2 -nographic -no-reboot \
         -kernel "$WORK/vmlinuz" -append "$CMDLINE" $DISK_OPTS
+    exit 0
 fi
+
+# Types $1 into the console; a QEMU that stopped would otherwise kill the
+# script silently with SIGPIPE
+send() {
+    kill -0 "$QPID" 2>/dev/null || { cat "$WORK/out"; fail "QEMU stopped before: $1"; }
+    printf '%s\n' "$1" >&3
+}
+
+# Whether the root filesystem of the image was unmounted: with a journal,
+# ext4 says "clean" even while mounted; needs_recovery is the real sign
+root_unmounted() {
+    fs="$(dumpe2fs -h "$IMG?offset=1048576" 2>/dev/null)" ||
+        fail "dumpe2fs could not read the root partition of $IMG"
+    printf '%s\n' "$fs" | grep -q '^Filesystem state: *clean$' || return 1
+    ! printf '%s\n' "$fs" | grep '^Filesystem features:' | grep -qw needs_recovery
+}
+
+# Starts QEMU in the background on the disk of disk(), its console in
+# $WORK/out, its input from file descriptor 3
+start_qemu() {
+    rm -f "$WORK/in"; mkfifo "$WORK/in"
+    : > "$WORK/out"
+    # shellcheck disable=SC2086
+    qemu-system-x86_64 $ACCEL -m 1024 -smp 2 -display none -monitor none \
+        -serial stdio -no-reboot -kernel "$WORK/vmlinuz" -append "$CHECK_CMDLINE" \
+        $DISK_OPTS < "$WORK/in" > "$WORK/out" 2>&1 &
+    QPID=$!
+    exec 3> "$WORK/in"
+}
+
+# Logs in as root on the serial console and waits for the shell
+login_root() {
+    wait_for "login:"
+    send root
+    wait_for "Password:"
+    send "$ROOT_PASSWORD"
+    # shellcheck disable=SC2016
+    wait_for "NONUX-SHELL-42" 'echo NONUX-SHELL-$((6 * 7))'
+}
 
 # Waits until the boot log has the text $1; with $2, types it into the
 # shell every 5 seconds meanwhile (the first lines can be lost while the
@@ -217,34 +260,24 @@ wait_for() {
 }
 
 step=3
+first=1
 for d in $DISKS; do
     disk "$d"
     echo "== $step. Boot from a $d disk (root $DEV, $ACCEL)"
     step=$((step + 1))
-    rm -f "$WORK/in"; mkfifo "$WORK/in"
-    : > "$WORK/out"
-    # shellcheck disable=SC2086
-    qemu-system-x86_64 $ACCEL -m 1024 -smp 2 -display none -monitor none \
-        -serial stdio -no-reboot -kernel "$WORK/vmlinuz" -append "$CHECK_CMDLINE" \
-        $DISK_OPTS < "$WORK/in" > "$WORK/out" 2>&1 &
-    QPID=$!
-    exec 3> "$WORK/in"
+    start_qemu
     # The console echoes what is typed, so the texts waited for are
     # computed by the shell (42, END2): the echo of the command has
     # $((6 * 7)) and $((1 + 1)) instead. Typed-ahead input can put the
     # answer after a prompt, so it is looked for anywhere in a line.
-    wait_for "login:"
-    printf 'root\n' >&3
-    wait_for "Password:"
-    printf '%s\n' "$ROOT_PASSWORD" >&3
-    # shellcheck disable=SC2016
-    wait_for "NONUX-SHELL-42" 'echo NONUX-SHELL-$((6 * 7))'
+    login_root
     # one line: the shell may read it before all of it has arrived
-    printf '%s\n' "echo R:init=\$(cat /proc/1/comm) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))" >&3
+    # PID 1's program: its comm is "init", the name the kernel ran
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
-    printf 'poweroff\n' >&3
+    send poweroff
     n=0
     while kill -0 "$QPID" 2>/dev/null; do
         [ "$n" -lt "$TIMEOUT" ] || { cat "$WORK/out"; fail "QEMU did not quit after poweroff"; }
@@ -253,7 +286,7 @@ for d in $DISKS; do
     exec 3>&-
     wait "$QPID" || :
     QPID=
-    want="init=dinit kver=$KVER usr=no root=$DEV mods=yes rw=w run=1 host=nonux"
+    want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes rw=w run=1 host=nonux"
     want="$want poweroff=/bin/poweroff wtmp=yes system=started user=root END2"
     [ "$res" = "$want" ] ||
         { cat "$WORK/out"; fail "unexpected answer from the shell: $res (expected: $want)"; }
@@ -262,14 +295,23 @@ for d in $DISKS; do
     if grep -q "Kernel panic" "$WORK/out"; then
         cat "$WORK/out"; fail "kernel panic during the boot or the power off"
     fi
-    fs="$(dumpe2fs -h "$IMG?offset=1048576" 2>/dev/null)" ||
-        fail "dumpe2fs could not read the root partition of $IMG"
-    printf '%s\n' "$fs" | grep -q '^Filesystem state: *clean$' ||
-        { printf '%s\n' "$fs"; fail "the root filesystem is not clean after poweroff"; }
-    if printf '%s\n' "$fs" | grep '^Filesystem features:' | grep -qw needs_recovery; then
-        cat "$WORK/out"; fail "the root was not unmounted: its journal needs recovery"
-    fi
+    root_unmounted || { cat "$WORK/out"; fail "the root was not unmounted cleanly: its journal needs recovery"; }
     echo "   powered off; root filesystem clean"
+    if [ "$first" = 1 ]; then
+        # the check above must be able to fail: once, stop QEMU without a
+        # power off while root is logged in, and expect a dirty root
+        first=0
+        echo "   control: QEMU stopped while the system runs"
+        start_qemu
+        login_root
+        kill "$QPID" 2>/dev/null || :; wait "$QPID" || :
+        exec 3>&-
+        QPID=
+        if root_unmounted; then
+            fail "the root looks unmounted after QEMU was killed: the clean check proves nothing"
+        fi
+        echo "   the root needs recovery, as it should (replayed at the next boot)"
+    fi
 done
 
 echo "== All good: the kernel mounted the root and started dinit by itself, our"

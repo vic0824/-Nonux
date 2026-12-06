@@ -29,9 +29,11 @@ on:
 permissions:
   contents: read
 
+# a new push waits for the running workflow instead of cancelling it: a
+# cancelled kernel or LLVM build would not save its cache
 concurrency:
   group: boot-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   CBUILD_TARGET_PREFIX: /
@@ -49,7 +51,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: linux-nonux-${{ hashFiles('cports/main/linux-nonux/**', 'cports/main/linux-lts/**', 'cports/src/**') }}
+          key: linux-nonux-${{ hashFiles('cports/main/linux-nonux/**', 'cports/main/linux-lts/**', 'cports/src/**', '.github/ci/setup-cbuild.sh') }}
 
       - name: Set up cbuild
         if: steps.cache.outputs.cache-hit != 'true'
@@ -81,7 +83,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: llvm-${{ hashFiles('cports/main/llvm23/**', 'cports/main/llvm/**', 'cports/src/**') }}
+          key: llvm-${{ hashFiles('cports/main/llvm23/**', 'cports/main/llvm/**', 'cports/src/**', '.github/ci/setup-cbuild.sh') }}
 
       - name: Set up cbuild
         if: steps.cache.outputs.cache-hit != 'true'
@@ -148,8 +150,19 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          path: cports/packages-nonux/main/x86_64
-          merge-multiple: true
+          path: artifacts
+
+      # one directory per job; a package built by two jobs (one of them
+      # maybe from a stale cache) would otherwise silently replace the other
+      - name: Gather the packages
+        run: |
+          dups="$(find artifacts -name '*.apk' -printf '%f\n' | sort | uniq -d)"
+          if [ -n "$dups" ]; then
+            echo "::error::packages built by more than one job: $dups"
+            exit 1
+          fi
+          mkdir -p cports/packages-nonux/main/x86_64
+          find artifacts -name '*.apk' -exec mv -t cports/packages-nonux/main/x86_64 {} +
 
       - name: Tools
         run: |

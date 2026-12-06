@@ -1,9 +1,12 @@
-# The system is up: filesystems mounted, the root writable, the files of
-# tmpfiles.d made, sysctl settings and the host name applied.
+# The system is up: filesystems mounted and the root writable (without
+# them nothing works: depends-on), then the files of tmpfiles.d, the sysctl
+# settings and the host name. These three only wait: a bad line in
+# /etc/sysctl.d or /etc/tmpfiles.d, or a bad host name, must not take the
+# login prompt away (dinit logs the failure on the console).
 type = internal
 depends-on: pseudofs
 depends-on: run
 depends-on: root-rw
-depends-on: tmpfiles
-depends-on: sysctl
-depends-on: hostname
+waits-for: tmpfiles
+waits-for: sysctl
+waits-for: hostname

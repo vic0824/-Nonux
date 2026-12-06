@@ -21,7 +21,10 @@ results below. Four decisions are proposed (D-30 to D-33).
    up, calling programs directly: `pseudofs` (`/proc`, `/sys`, `/dev`,
    `/dev/pts`, `/dev/shm`, ...), `run` (`/run` tmpfs), `root-rw`,
    `tmpfiles`, `sysctl`, `hostname`. The mounts are done by
-   `dinit-chimera`'s `mnt` helper (D-32).
+   `dinit-chimera`'s `mnt` helper (D-32). The mounts and the writable root
+   are required; `tmpfiles`, `sysctl` and `hostname` are only waited for, so
+   that a bad configuration line does not take the login prompt away. If a
+   required service fails, dinit offers `recovery` (`sulogin`).
 4. `boot` waits for what is enabled in `/etc/dinit.d/boot.d`: `getty-tty1`
    by default, `getty-ttyS0` when the administrator enables it (the image
    of `boot-qemu.sh` does).
@@ -30,7 +33,7 @@ results below. Four decisions are proposed (D-30 to D-33).
 6. `poweroff` (dinit's) stops the services, kills what is left and runs
    `/bin/umount -a -r`: the root is left clean.
 
-Shell run at boot: one script of 4 lines, the host name (exception E-1 in
+Shell run at boot: one script of 11 lines, the host name (exception E-1 in
 [`services/EXCEPTIONS.md`](../services/EXCEPTIONS.md)). Chimera runs about
 790 lines of shell in `dinit-chimera`'s scripts, plus its 81-line `init`.
 
@@ -46,15 +49,17 @@ Nonux layout, except one backported fix.
 | `kmod` | `libkmod` for the `kmod` helper; `modprobe` for the kernel | patch: `modprobe.d` and `depmod.d` only from `/etc` and `/run`; `depmod.d/search.conf` in `/etc`; no initramfs hook |
 | `nyagetty` | agetty | no wrapper scripts and services; patch: `os-release` from `/lib`, `issue` only from `/etc` and `/run` |
 | `shadow` | `login`, `passwd`, `chpasswd` | patch: default `PATH=/bin` (login.defs and the built-in fallbacks); trigger with `PATH=/bin` |
-| `linux-pam`, `linux-pam-base` | PAM for login | no vendor directory (`/etc/security` only); patch: service files only from `/etc/pam.d`; tests skipped (below) |
+| `linux-pam`, `linux-pam-base` | PAM for login | no vendor directory (`/etc/security` only); patches: service files only from `/etc/pam.d`, run-time files in `/run`; tests skipped (below) |
 | `base-files` | | `securetty` in `/etc`, where the Nonux libpam reads it |
-| `util-linux` | `umount -a -r` at shutdown; `mount`, `fsck` later | patch: built-in paths without `/usr`, `/sbin` and `/var/run`; fs helpers searched in `/bin` |
+| `util-linux` | `umount -a -r` at shutdown; `mount`, `fsck` later | patch: built-in paths without `/usr`, `/sbin` and `/var/run`; fs helpers searched in `/bin`; `uuidd`'s service and user from `files-nonux` |
 | `nonux-services` | our services | new, from `services/` (D-33); owns `/bin/init` |
 
 cbuild: `pam.d` and `depmod.d` join the directories moved from
-`usr/lib/<dir>` to `etc/<dir>` (D-18, D-30), and an empty file in
+`usr/lib/<dir>` to `etc/<dir>` (D-18, D-30); an empty file in
 `scripts-nonux/` means "no script in the Nonux layout" (used to drop
-`dinit-chimera`'s trigger).
+`dinit-chimera`'s trigger); and the lint rejects forbidden paths in the
+files of `etc/dinit.d`, `etc/sysusers.d` and `etc/tmpfiles.d`, which the
+path translation does not touch.
 
 ### Problems on the way
 
@@ -96,17 +101,25 @@ Changes from step 2:
   link to `dinit`.
 - What an installer would do, done and written down by the script: enable
   `getty-ttyS0` (QEMU's console is the serial port) and set root's password
-  with the root's own `chpasswd` (`ROOT_PASSWORD`, default `nonux`).
+  with the root's own `chpasswd -c SHA512` (`ROOT_PASSWORD`, default
+  `nonux`). Without `-c`, chpasswd goes through `/etc/pam.d/chpasswd`,
+  which Chimera's shadow template copies from `chage`'s (`pam_permit`
+  only): it exits 0 and sets no password. Inherited from Chimera, left as
+  it is.
 - The command line has `ro` and no `init=`. `INIT=/bin/sh` gives the boot of
   step 2 back, by hand.
 - With `--check`, for each disk type: wait for `login:`, log in as root,
-  check from the shell that PID 1 is `dinit`, the kernel version, no
+  check from the shell that PID 1 runs `/bin/dinit` (`/proc/1/exe`: its
+  name is `init`, the one the kernel ran), the kernel version, no
   `/usr`, the root device, the modules, the root writable (made so by
   `root-rw`), `/run` a tmpfs, the host name `nonux`, `kernel.poweroff_cmd`
   `/bin/poweroff`, `/var/log/wtmp` made by tmpfiles, the `system` service
   started (`dinitctl`) and the user `root`. Then `poweroff`, and after QEMU
-  quits, `dumpe2fs` on the image: the root must be clean, with no journal
-  to replay.
+  quits, `dumpe2fs` on the image: the root must have no journal to replay
+  (`needs_recovery`; an ext4 with a journal says "clean" even while
+  mounted). After the first disk, a control boot stops QEMU without a power
+  off and expects the check to see a dirty root, so the check is shown to
+  be able to fail.
 
 ## GitHub: `.github/workflows/boot.yml`
 
@@ -125,6 +138,47 @@ workflow itself:
 It is not D-23 (phase 3): that needs a published repository and the
 forbidden-path tracer.
 
+## Adversarial review (D-26)
+
+A separate agent tried to break the services, the packages, the script and
+the workflow without fixing them; it could not boot (no kernel in the
+cloud) and worked on the built packages, chroots and the sources. Findings
+and what became of them:
+
+- Fixed and checked: `chpasswd` set no password (above): `-c SHA512`, and
+  the script already fails when root has no hash. PID 1's `comm` is
+  `init`, never `dinit`: the test reads `/proc/1/exe`. Any failure of
+  `tmpfiles`, `sysctl` (one unknown key) or `hostname` left the machine
+  with no login prompt and no way in: they are only waited for now, and
+  `recovery` and `single` exist (`tools/tests/test_services.py` checks
+  both). The host name script took CRLF, comment lines and blank first
+  lines literally and failed on an empty file: it now skips them and falls
+  back to `nonux`, tested under sh, dash and bash. Chimera's `-dinit`
+  subpackages still install with `dinit-chimera`, and `uuidd`'s service
+  and user named `/usr/bin`: Nonux copies in `util-linux/files-nonux`, and
+  a new cbuild lint rejects forbidden paths in `etc/dinit.d`,
+  `sysusers.d` and `tmpfiles.d` (tried: the old `uuidd` file fails the
+  build). `pam_nologin` and `pam_faillock` used `/var/run`: second
+  linux-pam patch. The clean check could not fail ("clean" is shown while
+  mounted): `needs_recovery`, plus the control boot. Without `--check` the
+  script went on into the checks after the manual session: it exits.
+  Typing into a QEMU that stopped killed the script silently (SIGPIPE): it
+  now reports. The workflow cancelled a running build on a new push
+  (losing its cache): it queues instead; packages with the same name from
+  two jobs now fail the run; the setup script is part of the cache keys.
+- Tried without finding a problem: `dinit-check` on the services in a
+  chroot; the `starts-rwfs` and `/run` order; `!clear` in the environment
+  file; the `mnt` helper's `prepare`, `try` and `root-rw`; login in a
+  chroot on a pty with every PAM include and module present; the paths in
+  every built binary; the `dinit-chimera` package's contents and the
+  backport against upstream; the empty `scripts-nonux` convention in both
+  layouts.
+- Left, written down under "Open points": `pam_motd`'s default
+  `/usr/lib/motd` (the config passes `/etc/motd`), `/usr/etc/skel` and
+  `/sbin/nologin` strings in `useradd`, `base-kernel`'s trigger on
+  `/usr/lib/depmod.d` (not built for Nonux), and Chimera's moving
+  bootstrap repository, which the cache keys cannot see.
+
 ## Results
 
 _Filled in when the first full run ends._
@@ -140,6 +194,11 @@ _Filled in when the first full run ends._
 - `/sbin/reboot` and `/sbin/request-key` in the kernel (see
   `phase-2-boot.md`): still open.
 - `/etc/os-release` still says Chimera (base-files).
+- `pam_motd`'s built-in default (`/usr/lib/motd`), `useradd`'s
+  `/usr/etc/skel` and `/sbin/nologin` strings: unused by the boot, to fix
+  when those programs matter.
+- `chpasswd` and `newusers` through PAM set no password (Chimera's
+  `chage` PAM file reused for them).
 
 ## On Vic's laptop
 
