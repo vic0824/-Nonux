@@ -7,7 +7,7 @@ instead of `/bin/sh`. 6 December 2026.
 
 **Status:** packages and services written and built in the cloud; the
 whole image is built and booted on GitHub (`.github/workflows/boot.yml`),
-results below. Four decisions are proposed (D-30 to D-33).
+results below. D-30 (no PAM) is taken; D-31 to D-33 are proposed.
 
 ## How the boot goes
 
@@ -29,7 +29,8 @@ results below. Four decisions are proposed (D-30 to D-33).
    by default, `getty-ttyS0` when the administrator enables it (the image
    of `boot-qemu.sh` does).
 5. agetty (nyagetty) prints the prompt and runs `/bin/login` (shadow),
-   which checks the password through PAM (`/etc/pam.d/login`, D-30).
+   which checks the password against `/etc/shadow` itself: Nonux has no
+   PAM (D-30), and login's settings are in `/etc/login.defs`.
 6. `poweroff` (dinit's) stops the services, kills what is left and runs
    `/bin/umount -a -r`: the root is left clean.
 
@@ -48,14 +49,14 @@ Nonux layout, except one backported fix.
 | `dinit-chimera` | the compiled helpers (`mnt`, `sysctl`, `kmod`, ...) | only the helpers, in `/lib/dinit-chimera`; no services, scripts, trigger or their dependencies; patches: fragments only from `/etc` and `/run`, mount helpers from `/bin`. Upstream's llvm23 include fix backported (both layouts) |
 | `kmod` | `libkmod` for the `kmod` helper; `modprobe` for the kernel | patch: `modprobe.d` and `depmod.d` only from `/etc` and `/run`; `depmod.d/search.conf` in `/etc`; no initramfs hook |
 | `nyagetty` | agetty | no wrapper scripts and services; patch: `os-release` from `/lib`, `issue` only from `/etc` and `/run` |
-| `shadow` | `login`, `passwd`, `chpasswd` | patch: default `PATH=/bin` (login.defs and the built-in fallbacks); trigger with `PATH=/bin` |
-| `linux-pam`, `linux-pam-base` | PAM for login | no vendor directory (`/etc/security` only); patches: service files only from `/etc/pam.d`, run-time files in `/run`; tests skipped (below) |
-| `base-files` | | `securetty` in `/etc`, where the Nonux libpam reads it |
-| `util-linux` | `umount -a -r` at shutdown; `mount`, `fsck` later | patch: built-in paths without `/usr`, `/sbin` and `/var/run`; fs helpers searched in `/bin`; `uuidd`'s service and user from `files-nonux` |
+| `shadow` | `login`, `passwd`, `chpasswd` | built without PAM (D-30); patches: default `PATH=/bin` (login.defs and the built-in fallbacks), `ENCRYPT_METHOD SHA512` (shadow's default without PAM is DES); trigger with `PATH=/bin` |
+| `base-files` | | `securetty` in `/etc`, where shadow's `login` reads it (`CONSOLE`) |
+| `util-linux` | `umount -a -r` at shutdown; `mount`, `fsck` later | patch: built-in paths without `/usr`, `/sbin` and `/var/run`; fs helpers searched in `/bin`; `uuidd`'s service and user from `files-nonux`; no `runuser` (it needs PAM) |
 | `nonux-services` | our services | new, from `services/` (D-33); owns `/bin/init` |
 
-cbuild: `pam.d` and `depmod.d` join the directories moved from
-`usr/lib/<dir>` to `etc/<dir>` (D-18, D-30); an empty file in
+cbuild: `depmod.d` joins the directories moved from `usr/lib/<dir>` to
+`etc/<dir>` (D-18); the lint rejects PAM service files and modules in a
+package (D-30); an empty file in
 `scripts-nonux/` means "no script in the Nonux layout" (used to drop
 `dinit-chimera`'s trigger); and the lint rejects forbidden paths in the
 files of `etc/dinit.d`, `etc/sysusers.d` and `etc/tmpfiles.d`, which the
@@ -67,12 +68,10 @@ path translation does not touch.
   (missing `<cerrno>` and `<cstdlib>`): upstream fixed it after the
   release (`da21507`), backported as `patches/llvm23-includes.patch`, to
   drop at the next version.
-- `linux-pam`'s tests open the `other` service of the build root, which has
-  Chimera's layout (`/usr/lib/pam.d`) that the patched libpam no longer
-  reads: 9 of 76 fail. They are skipped in the Nonux build; logging in
-  during the boot test checks the library instead.
-- `linux-pam`'s meson default for the vendor directory is `/usr/share/pam`:
-  it has to be set empty explicitly.
+- The first version kept PAM, with its files only in `/etc/pam.d`: libpam
+  needed two patches, an explicit empty vendor directory and its tests
+  skipped. Vic dropped PAM on 6 December (D-30), and those changes went
+  with it.
 - `util-linux` takes the bash completion directory from the build root's
   `bash-completion.pc` (`/usr/share/...`): overridden through pkgconf's
   `PKG_CONFIG_BASH_COMPLETION_COMPLETIONSDIR`.
@@ -97,15 +96,14 @@ GitHub and the laptop download all of them as usual.
 Changes from step 2:
 
 - The root has `nonux-services` too, which brings dinit, the helpers,
-  agetty, login, PAM and `umount`. The script checks that `/bin/init` is a
-  link to `dinit`.
+  agetty, login and `umount`. The script checks that `/bin/init` is a
+  link to `dinit`, and that there is no PAM in the root (`/etc/pam.d`,
+  `/etc/security`, `/lib/security`, `libpam`).
 - What an installer would do, done and written down by the script: enable
   `getty-ttyS0` (QEMU's console is the serial port) and set root's password
-  with the root's own `chpasswd -c SHA512` (`ROOT_PASSWORD`, default
-  `nonux`). Without `-c`, chpasswd goes through `/etc/pam.d/chpasswd`,
-  which Chimera's shadow template copies from `chage`'s (`pam_permit`
-  only): it exits 0 and sets no password. Inherited from Chimera, left as
-  it is.
+  with the root's own `chpasswd` (`ROOT_PASSWORD`, default `nonux`). The
+  script checks that the hash is SHA-512 (`$6$`), so a `login.defs`
+  without `ENCRYPT_METHOD` (DES) fails the test.
 - The command line has `ro` and no `init=`. `INIT=/bin/sh` gives the boot of
   step 2 back, by hand.
 - With `--check`, for each disk type: wait for `login:`, log in as root,
@@ -158,10 +156,10 @@ and what became of them:
   and user named `/usr/bin`: Nonux copies in `util-linux/files-nonux`, and
   a new cbuild lint rejects forbidden paths in `etc/dinit.d`,
   `sysusers.d` and `tmpfiles.d` (tried: the old `uuidd` file fails the
-  build). `pam_nologin` and `pam_faillock` used `/var/run`: second
-  linux-pam patch. The clean check could not fail ("clean" is shown while
-  mounted): `needs_recovery`, plus the control boot. Without `--check` the
-  script went on into the checks after the manual session: it exits.
+  build). `pam_nologin` and `pam_faillock` used `/var/run`: a second
+  linux-pam patch (gone with PAM, D-30). The clean check could not fail
+  ("clean" is shown while mounted): `needs_recovery`, plus the control
+  boot. Without `--check` the script went on into the checks after the manual session: it exits.
   Typing into a QEMU that stopped killed the script silently (SIGPIPE): it
   now reports. The workflow cancelled a running build on a new push
   (losing its cache): it queues instead; packages with the same name from
@@ -169,12 +167,12 @@ and what became of them:
 - Tried without finding a problem: `dinit-check` on the services in a
   chroot; the `starts-rwfs` and `/run` order; `!clear` in the environment
   file; the `mnt` helper's `prepare`, `try` and `root-rw`; login in a
-  chroot on a pty with every PAM include and module present; the paths in
+  chroot on a pty with every PAM include and module present (before D-30
+  dropped PAM); the paths in
   every built binary; the `dinit-chimera` package's contents and the
   backport against upstream; the empty `scripts-nonux` convention in both
   layouts.
-- Left, written down under "Open points": `pam_motd`'s default
-  `/usr/lib/motd` (the config passes `/etc/motd`), `/usr/etc/skel` and
+- Left, written down under "Open points": `/usr/etc/skel` and
   `/sbin/nologin` strings in `useradd`, `base-kernel`'s trigger on
   `/usr/lib/depmod.d` (not built for Nonux), and Chimera's moving
   bootstrap repository, which the cache keys cannot see.
@@ -194,11 +192,11 @@ _Filled in when the first full run ends._
 - `/sbin/reboot` and `/sbin/request-key` in the kernel (see
   `phase-2-boot.md`): still open.
 - `/etc/os-release` still says Chimera (base-files).
-- `pam_motd`'s built-in default (`/usr/lib/motd`), `useradd`'s
-  `/usr/etc/skel` and `/sbin/nologin` strings: unused by the boot, to fix
-  when those programs matter.
-- `chpasswd` and `newusers` through PAM set no password (Chimera's
-  `chage` PAM file reused for them).
+- `useradd`'s `/usr/etc/skel` and `/sbin/nologin` strings: unused by the
+  boot, to fix when those programs matter.
+- Without PAM, some `login.defs` keys take effect (for example
+  `FAILLOG_ENAB`, `MOTD_FILE`, `LOGIN_RETRIES`): the boot test checks the
+  password login, but the keys are still to review one by one.
 
 ## On Vic's laptop
 

@@ -20,7 +20,7 @@ for the layout. The same specification exists in machine-readable form in
 | `/lib/<package>/` | Internal executables not meant for the `PATH` (the equivalent of `libexec`) | Decision D-6 |
 | `/include` | C/C++ headers | |
 | `/share` | Architecture-independent data: man, locale, icons, fonts, package data | |
-| `/etc` | Configuration, including dinit services and package defaults (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `depmod.d`, `modules-load.d`, `binfmt.d`), PAM services (`pam.d`), shell profile fragments (`profile.d`) and the shells packages add to `/etc/shells` (`shells.d`) | Under git. Decisions D-18, D-30, H-8 and H-10 |
+| `/etc` | Configuration, including dinit services and package defaults (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `depmod.d`, `modules-load.d`, `binfmt.d`), shell profile fragments (`profile.d`) and the shells packages add to `/etc/shells` (`shells.d`) | Under git. Decisions D-18, H-8 and H-10 |
 | `/var` | Persistent variable data: `log/`, `cache/`, `lib/` (service state), `spool/` | |
 | `/run` | Runtime data | tmpfs |
 | `/tmp` | Temporary files | tmpfs |

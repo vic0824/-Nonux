@@ -35,10 +35,11 @@ repeated here.
 | D-27 | Build dependencies at the version Chimera publishes | taken |
 | D-28 | Nonux's `<paths.h>` ahead of the build root's headers | taken |
 | D-29 | Our own kernel package, installed without Chimera's kernel scripts | taken |
-| D-30 | PAM: service files only in `/etc/pam.d`, no vendor directory | proposed |
+| D-30 | No PAM: login, su and passwd check `/etc/shadow` themselves | taken |
 | D-31 | The kernel starts dinit directly, which reads only `/etc/dinit.d` | proposed |
 | D-32 | From `dinit-chimera` only the helper programs, in `/lib/dinit-chimera` | proposed |
 | D-33 | `nonux-services` packaged from `services/` through a link in cports | proposed |
+| D-34 | Graphical desktop without PAM: which one, and how a session starts | open, later |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -196,7 +197,8 @@ or `sysusers`.
   style guide (phase 5).
 - Other directories with the same scheme, which cbuild currently wants in
   `/usr/lib`, stay outside the decision: `pam.d`, `udev/rules.d`,
-  `udev/hwdb.d`, `kernel.d`. To be decided when those packages are ported.
+  `udev/hwdb.d`, `kernel.d`. To be decided when those packages are ported
+  (`pam.d`: none, Nonux has no PAM, D-30).
 - dinit, `sd-tools` and the `dinit-chimera` helpers must be configured to
   read a single directory.
 - If a package updates a service that the administrator has modified, apk
@@ -559,43 +561,53 @@ and change `linux-lts`'s configuration in place: it keeps Chimera's way of
 keeping old kernels, but means patching shell scripts we want to remove
 and a large diff to Chimera's configuration file at every sync.
 
-### D-30 — PAM: service files only in `/etc/pam.d` (6 December 2026)
+### D-30 — No PAM (6 December 2026)
 
-**Status:** proposed (phase 2 step 3).
+**Status:** taken by Vic on 6 December 2026 (phase 2 step 3). It replaces
+the first proposal, PAM with its files only in `/etc/pam.d`.
 
-**Context.** Logging in needs PAM: Chimera's `login` (shadow), `su`,
-`passwd`, and later turnstile and doas are built with it. Chimera installs
-the PAM files of packages in `/usr/lib/pam.d` and the defaults of the
-modules (`limits.conf`, `access.conf`, ...) in a vendor directory,
-`/usr/share/pam`, with the administrator's copies in `/etc`: the cascade
-that D-18 removed for services. D-18 left `pam.d` open "until those
-packages are ported"; this is the time.
+**Context.** Chimera's `login`, `su` and `passwd` (shadow), and later
+OpenSSH, doas, turnstile and elogind, are built with PAM. PAM adds a
+library, a stack of service files per program and a vendor directory
+(`/usr/share/pam`) with the administrator's copies in `/etc`: the cascade
+that D-18 removed for services. Nonux is meant for small servers,
+appliances and dedicated machines (README), which log in on a console and
+over SSH with keys.
 
-**Proposal.**
-- libpam reads service files only from `/etc/pam.d` (a patch removes its
-  built-in `/usr/lib/pam.d`), and is built with no vendor directory, so the
-  modules' configuration is in `/etc/security` only.
-- cbuild moves `usr/lib/pam.d` to `etc/pam.d`, like the other `*.d`
-  directories of D-18; `depmod.d` (kmod) joins the list too.
-- `/etc/securetty` comes from base-files (Chimera puts it in the vendor
-  directory).
+**Decision.**
+- shadow is built `--without-libpam`: `login`, `su`, `passwd`, `chpasswd`
+  and the rest check `/etc/shadow` themselves and read their settings from
+  `/etc/login.defs` (PATH, umask, `securetty` through `CONSOLE`, nologin,
+  failure logging). `ENCRYPT_METHOD SHA512` is set there: without it
+  shadow falls back to DES.
+- util-linux is built without `runuser`, its only program that needs PAM.
+- linux-pam is not part of Nonux. cbuild's lint rejects a Nonux package
+  that installs PAM service files or modules (`pam.d`, `security`): such a
+  package is built without PAM instead.
+- Later ports follow the same rule: OpenSSH without PAM (keys, or
+  passwords checked against `/etc/shadow`), OpenDoas `--without-pam`.
 
 **Pros**
-- One place to look, as for services; apk keeps the administrator's
-  changes (`.apk-new`), and `/etc` is under git.
-- It follows Chimera's choice of PAM, so later packages need no change of
-  design.
+- One layer less: no libpam, no `pam.d` stack, no vendor directory, and one
+  configuration file (`login.defs`) instead of a stack per program.
+- Fewer packages and patches in the image (linux-pam needed two patches and
+  had to skip its tests).
+- Chimera's `chpasswd` PAM file (`pam_permit` only, which set no password)
+  no longer matters.
 
 **Cons**
-- The PAM files of packages become configuration files: an upgrade that
-  changes one the administrator edited leaves an `.apk-new` (as D-18).
-- libpam's own tests read the build root's PAM files, which are in
-  Chimera's `/usr/lib/pam.d`: they are skipped in the Nonux build, and
-  logging in during the boot test checks the library instead.
+- No PAM plug-ins: no two-factor or U2F login, no `pam_limits` (shadow has
+  its own simpler limits file), no LDAP or Kerberos login.
+- turnstile needs PAM (a build dependency, `pam_turnstile` and a PAM session
+  in its daemon), so there are no per-user dinit services without a fork.
+- Greeters (greetd, SDDM, GDM, LightDM) need PAM, and so do logind sessions
+  (`pam_elogind`): a graphical desktop would need a new decision.
+- Each later package that Chimera builds with PAM needs a build flag
+  (OpenSSH, doas, cronie, ...), a small change at each sync.
 
-**Alternative.** No PAM for now (shadow's `login` can do without it): fewer
-packages, but turnstile, doas and elogind expect PAM, so the question would
-come back.
+**Alternative considered.** PAM with its files only in `/etc/pam.d` and no
+vendor directory (the first proposal): it keeps Chimera's design and the
+desktop open, at the cost of the layer above.
 
 ### D-31 — The kernel starts dinit directly, which reads only `/etc/dinit.d` (6 December 2026)
 
@@ -671,6 +683,40 @@ template stops with a clear message when the link leads nowhere.
 **Alternative, for later.** A source tarball of this repository at a tag
 (`source = .../archive/<tag>.tar.gz`, with its `sha256`), the usual cports
 way, once the services change rarely (phase 4).
+
+### D-34 — Graphical desktop without PAM (6 December 2026)
+
+**Status:** open, to be decided later (Vic, 6 December 2026), when a
+desktop is ported. Recorded now because D-30 limits the choice.
+
+**Context.** With no PAM (D-30) there are no greeters (greetd, SDDM, GDM
+and LightDM all need PAM), no turnstile (it needs PAM) and no logind
+sessions (elogind registers them through `pam_elogind`). GNOME and KDE
+Plasma expect a logind session, so they are out unless PAM comes back.
+
+**Option A (the likely one).** Log in on the console, then start a Wayland
+compositor by hand or from the shell profile:
+- a wlroots compositor (Sway or labwc, both in cports), which gets the
+  seat (access to the GPU and input devices) from `seatd` through
+  `libseat`, both in cports (`libseat-seatd`), with no logind;
+- `swaylock`, which can check the password against `/etc/shadow` itself
+  (its shadow backend, with the setuid bit);
+- `XDG_RUNTIME_DIR` (`/run/user/<uid>`, owned by the user, mode 0700)
+  created by Nonux itself, since turnstile and elogind would normally do
+  it: how (a small root service at login, or `tmpfiles` per user) is part
+  of this decision;
+- a D-Bus session bus started with the compositor (`dbus-run-session`).
+
+**Option B.** No graphical desktop: Nonux stays a console and SSH system,
+as the README's targets (servers, appliances, dedicated machines) allow.
+
+**Option C.** A full desktop (GNOME, KDE Plasma) or a greeter: needs PAM
+and logind back, so D-30 would be reopened.
+
+**To verify before deciding.** Which programs of the chosen desktop still
+need logind or polkit (polkit decides "local user" from logind sessions);
+whether `libseat` and the compositor build in the Nonux layout; how
+user services (PipeWire, notifications) start without turnstile.
 
 ---
 

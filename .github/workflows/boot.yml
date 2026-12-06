@@ -127,7 +127,7 @@ jobs:
           for p in base-files base-shells musl zlib-ng-compat zstd ncurses \
               libedit xz bzip2 attr acl libxo libcap openssl3 debianutils \
               sd-tools chimerautils ca-certificates apk-tools \
-              dinit dinit-chimera kmod linux-pam linux-pam-base shadow \
+              dinit dinit-chimera kmod shadow \
               nyagetty util-linux nonux-services; do
             echo "::group::$p"
             ./cbuild -r packages-nonux pkg "main/$p"

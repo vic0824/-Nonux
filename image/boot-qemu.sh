@@ -123,6 +123,12 @@ for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     lib/dinit-chimera/mnt bin/agetty bin/login bin/umount; do
     [ -e "$ROOT/$f" ] || fail "/$f missing"
 done
+# no PAM (D-30): no libpam, no service files, no modules
+for f in etc/pam.d etc/security lib/security; do
+    if [ -e "$ROOT/$f" ]; then fail "the root has /$f, but Nonux has no PAM"; fi
+done
+set -- "$ROOT"/lib/libpam.so*
+[ ! -e "$1" ] || fail "the root has $1, but Nonux has no PAM"
 echo "   kernel $KVER; $(ls "$ROOT" | tr '\n' ' ')"
 # the kernel must have no module in the way of the root (D-22)
 for o in BLK_DEV_INITRD EXT4_FS VIRTIO_BLK SATA_AHCI BLK_DEV_NVME USB_STORAGE \
@@ -136,15 +142,15 @@ cp "$KERNEL" "$WORK/vmlinuz"
 
 # What the installer or the administrator would do, written down here: a
 # login prompt on the serial console too (QEMU's console), and a password
-# for root, set by the root's own chpasswd (shadow and PAM, D-30).
+# for root, set by the root's own chpasswd (shadow without PAM, D-30).
 echo "== 1b. Configuration: getty on ttyS0, root's password"
 sudo ln -sfn ../getty-ttyS0 "$ROOT/etc/dinit.d/boot.d/getty-ttyS0"
-# -c: chpasswd hashes the password itself. Through PAM it would use
-# /etc/pam.d/chpasswd, which shadow's template copies from chage's
-# (password: pam_permit only): it exits 0 and sets nothing
-printf 'root:%s\n' "$ROOT_PASSWORD" | sudo chroot "$ROOT" /bin/chpasswd -c SHA512 ||
+# no -c: chpasswd must take the method from ENCRYPT_METHOD in
+# /etc/login.defs; without it shadow falls back to DES ('$6$' is SHA-512)
+printf 'root:%s\n' "$ROOT_PASSWORD" | sudo chroot "$ROOT" /bin/chpasswd ||
     fail "chpasswd in the root failed"
-sudo grep -q '^root:\$' "$ROOT/etc/shadow" || fail "root has no password hash"
+sudo grep -q '^root:\$6\$' "$ROOT/etc/shadow" ||
+    fail "root's password is not hashed with SHA-512 (ENCRYPT_METHOD in /etc/login.defs)"
 
 echo "== 2. Disk image: GPT, one ext4 partition with the root: $IMG"
 # 1 MiB of GPT and alignment before the partition, 33 sectors after it

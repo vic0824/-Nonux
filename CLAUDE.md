@@ -14,8 +14,10 @@ The normative specification is `docs/hier.md` (machine-readable form:
 - A package's internal executables in `/lib/<package>/`.
 - dinit services and package defaults (`tmpfiles.d`, `sysusers.d`,
   `sysctl.d`, `modprobe.d`, `depmod.d`, `modules-load.d`, `binfmt.d`,
-  `profile.d`, `shells.d`, `pam.d`) only in `/etc`: never a defaults
-  directory in `/lib` with overrides in `/etc` (D-18, D-30, H-8, H-10).
+  `profile.d`, `shells.d`) only in `/etc`: never a defaults
+  directory in `/lib` with overrides in `/etc` (D-18, H-8, H-10).
+- No PAM (D-30): programs check `/etc/shadow` themselves; packages are
+  built without PAM.
 - Forbidden: `/usr`, `/usr/local`, `/sbin`, `/lib64`, `/lib32`, `/libexec`,
   `/opt`, `/media`, `/srv`, `/var/run`, `/var/lock`, `/var/tmp`.
 - **Never add compatibility symlinks** to the forbidden paths, not even as a
