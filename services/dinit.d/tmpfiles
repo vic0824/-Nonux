@@ -1,0 +1,4 @@
+# The files and directories of /etc/tmpfiles.d (D-18).
+type = scripted
+command = /bin/sd-tmpfiles --create --remove --boot
+depends-on: root-rw

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Sets the host name from /etc/hostname: exception E-1 to "no shell scripts
+# at boot" (D-18b), see EXCEPTIONS.md. tmpfiles writes "nonux" to
+# /etc/hostname if the file does not exist.
+
+# read fails at the end of a file with no final newline, but still sets
+# the variable: only an empty name is an error
+name=
+read -r name < /etc/hostname
+[ -n "$name" ] || exit 1
+exec /bin/hostname "$name"

@@ -1,0 +1,7 @@
+# The root made writable, with the options of its /etc/fstab line if it
+# has one. dinit opens its control socket (/run/dinitctl) after this.
+type = scripted
+command = /lib/dinit-chimera/mnt root-rw
+depends-on: pseudofs
+depends-on: run
+options: starts-rwfs

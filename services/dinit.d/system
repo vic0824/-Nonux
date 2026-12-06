@@ -1,0 +1,9 @@
+# The system is up: filesystems mounted, the root writable, the files of
+# tmpfiles.d made, sysctl settings and the host name applied.
+type = internal
+depends-on: pseudofs
+depends-on: run
+depends-on: root-rw
+depends-on: tmpfiles
+depends-on: sysctl
+depends-on: hostname

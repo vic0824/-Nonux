@@ -1,0 +1,181 @@
+# Builds the Nonux packages of the bootable image (phase 2) and boots the
+# image in QEMU to a login prompt: image/check-root.sh and
+# image/boot-qemu.sh --check. Long runs go to GitHub (decided by Vic on
+# 5 December 2026): the cloud environment cannot download from kernel.org
+# or gitlab.alpinelinux.org.
+#
+# The kernel and LLVM take hours and change rarely: each has its own job,
+# and its packages are cached under a key made from its templates and
+# cbuild. Everything else is built at every run.
+name: Boot
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cports"
+      - "services/**"
+      - "image/**"
+      - ".github/ci/**"
+      - ".github/workflows/boot.yml"
+  pull_request:
+    paths:
+      - "cports"
+      - "services/**"
+      - "image/**"
+      - ".github/ci/**"
+      - ".github/workflows/boot.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boot-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CBUILD_TARGET_PREFIX: /
+
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: linux-nonux-${{ hashFiles('cports/main/linux-nonux/**', 'cports/main/linux-lts/**', 'cports/src/**') }}
+
+      - name: Set up cbuild
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: .github/ci/setup-cbuild.sh
+
+      - name: Build linux-nonux
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd cports
+          ./cbuild -r packages-nonux pkg main/linux-nonux
+          mkdir -p ../out
+          cp packages-nonux/main/x86_64/linux-nonux-*.apk ../out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: out/
+          retention-days: 7
+
+  llvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: llvm-${{ hashFiles('cports/main/llvm23/**', 'cports/main/llvm/**', 'cports/src/**') }}
+
+      - name: Set up cbuild
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: .github/ci/setup-cbuild.sh
+
+      - name: Build llvm23 and llvm
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd cports
+          for p in llvm23 llvm; do
+            ./cbuild -r packages-nonux pkg "main/$p"
+          done
+          mkdir -p ../out
+          cp packages-nonux/main/x86_64/*.apk ../out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llvm
+          path: out/
+          retention-days: 7
+
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up cbuild
+        run: .github/ci/setup-cbuild.sh
+
+      # the basic root (docs/phase-2-root.md) and the boot services with
+      # what they need (docs/phase-2-services.md)
+      - name: Build the packages
+        run: |
+          cd cports
+          for p in base-files base-shells musl zlib-ng-compat zstd ncurses \
+              libedit xz bzip2 attr acl libxo libcap openssl3 debianutils \
+              sd-tools chimerautils ca-certificates apk-tools \
+              dinit dinit-chimera kmod linux-pam linux-pam-base shadow \
+              nyagetty util-linux nonux-services; do
+            echo "::group::$p"
+            ./cbuild -r packages-nonux pkg "main/$p"
+            echo "::endgroup::"
+          done
+          mkdir -p ../out
+          cp packages-nonux/main/x86_64/*.apk ../out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: out/
+          retention-days: 7
+
+  boot:
+    needs: [kernel, llvm, packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: cports/packages-nonux/main/x86_64
+          merge-multiple: true
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap qemu-system-x86 fdisk \
+            e2fsprogs binutils >/dev/null
+          curl -fsSLO https://repo.chimera-linux.org/apk/latest/apk-x86_64.static
+          curl -fsSL https://repo.chimera-linux.org/apk/latest/sha256sums.txt |
+            grep ' apk-x86_64.static$' | sha256sum -c -
+          sudo install -m 755 apk-x86_64.static /usr/local/bin/apk
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+          # KVM for the boots, when the runner has it
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || :
+          ls -l /dev/kvm || :
+
+      - name: Index of the packages
+        run: |
+          cd cports/packages-nonux/main/x86_64
+          ls
+          apk mkndx --allow-untrusted -o Packages.adb ./*.apk
+
+      - name: Basic root (image/check-root.sh)
+        run: image/check-root.sh
+
+      - name: Boot to login (image/boot-qemu.sh --check)
+        run: image/boot-qemu.sh --check

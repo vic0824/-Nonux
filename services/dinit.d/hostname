@@ -1,0 +1,5 @@
+# The host name from /etc/hostname; a shell script, exception E-1 (see
+# EXCEPTIONS.md).
+type = scripted
+command = /lib/nonux-services/hostname
+depends-on: tmpfiles

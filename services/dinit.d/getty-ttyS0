@@ -1,0 +1,11 @@
+# Login prompt on the first serial port, for virtual machines and
+# headless machines. Not enabled by default (a PC may have no serial
+# port); enable it with: ln -s ../getty-ttyS0 /etc/dinit.d/boot.d/
+type = process
+command = /bin/agetty -L ttyS0 115200 vt100
+restart = true
+smooth-recovery = true
+termsignal = HUP
+inittab-id = S0
+inittab-line = ttyS0
+depends-on: system

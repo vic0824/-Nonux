@@ -1,0 +1,5 @@
+# The environment dinit starts with, and passes to the services. The kernel
+# starts dinit directly, with no init script (D-31): drop what the kernel
+# passes (HOME=/, TERM=linux and unknown boot options) and set PATH.
+!clear
+PATH=/bin
