@@ -579,7 +579,10 @@ over SSH with keys.
   and the rest check `/etc/shadow` themselves and read their settings from
   `/etc/login.defs` (PATH, umask, `securetty` through `CONSOLE`, nologin,
   failure logging). `ENCRYPT_METHOD SHA512` is set there: without it
-  shadow falls back to DES.
+  shadow falls back to DES. Chimera removed the keys its PAM files made
+  useless (`NOLOGINS_FILE`, `FAIL_DELAY`, `LASTLOG_ENAB`, `MOTD_FILE`,
+  `OBSCURE_CHECKS_ENAB`); a Nonux patch adds them back, or `/etc/nologin`
+  would not stop logins and `passwd` would check nothing.
 - util-linux is built without `runuser`, its only program that needs PAM.
 - linux-pam is not part of Nonux. cbuild's lint rejects a Nonux package
   that installs PAM service files or modules (`pam.d`, `security`): such a
@@ -602,6 +605,10 @@ over SSH with keys.
   in its daemon), so there are no per-user dinit services without a fork.
 - Greeters (greetd, SDDM, GDM, LightDM) need PAM, and so do logind sessions
   (`pam_elogind`): a graphical desktop would need a new decision.
+- `PREVENT_NO_AUTH superuser` does not stop root from logging in with an
+  empty password in `/etc/shadow` (an upstream shadow bug: it tests the
+  `x` of `/etc/passwd`). Chimera's PAM files allowed empty passwords too
+  (`nullok`), so this is not a new hole, but the setting does not help.
 - Each later package that Chimera builds with PAM needs a build flag
   (OpenSSH, doas, cronie, ...), a small change at each sync.
 

@@ -123,12 +123,20 @@ for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     lib/dinit-chimera/mnt bin/agetty bin/login bin/umount; do
     [ -e "$ROOT/$f" ] || fail "/$f missing"
 done
-# no PAM (D-30): no libpam, no service files, no modules
-for f in etc/pam.d etc/security lib/security; do
-    if [ -e "$ROOT/$f" ]; then fail "the root has /$f, but Nonux has no PAM"; fi
+# no PAM (D-30): no PAM package, files, modules or helpers
+for p in linux-pam linux-pam-libs linux-pam-base; do
+    if sudo "$APK" --root "$ROOT" info -e "$p" >/dev/null 2>&1; then
+        fail "$p is installed, but Nonux has no PAM"
+    fi
 done
-set -- "$ROOT"/lib/libpam.so*
-[ ! -e "$1" ] || fail "the root has $1, but Nonux has no PAM"
+for f in etc/pam.d etc/security lib/security share/pam bin/unix_chkpwd; do
+    if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then
+        fail "the root has /$f, but Nonux has no PAM"
+    fi
+done
+for f in "$ROOT"/lib/libpam*; do
+    if [ -e "$f" ] || [ -L "$f" ]; then fail "the root has $f, but Nonux has no PAM"; fi
+done
 echo "   kernel $KVER; $(ls "$ROOT" | tr '\n' ' ')"
 # the kernel must have no module in the way of the root (D-22)
 for o in BLK_DEV_INITRD EXT4_FS VIRTIO_BLK SATA_AHCI BLK_DEV_NVME USB_STORAGE \

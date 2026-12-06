@@ -49,7 +49,7 @@ Nonux layout, except one backported fix.
 | `dinit-chimera` | the compiled helpers (`mnt`, `sysctl`, `kmod`, ...) | only the helpers, in `/lib/dinit-chimera`; no services, scripts, trigger or their dependencies; patches: fragments only from `/etc` and `/run`, mount helpers from `/bin`. Upstream's llvm23 include fix backported (both layouts) |
 | `kmod` | `libkmod` for the `kmod` helper; `modprobe` for the kernel | patch: `modprobe.d` and `depmod.d` only from `/etc` and `/run`; `depmod.d/search.conf` in `/etc`; no initramfs hook |
 | `nyagetty` | agetty | no wrapper scripts and services; patch: `os-release` from `/lib`, `issue` only from `/etc` and `/run` |
-| `shadow` | `login`, `passwd`, `chpasswd` | built without PAM (D-30); patches: default `PATH=/bin` (login.defs and the built-in fallbacks), `ENCRYPT_METHOD SHA512` (shadow's default without PAM is DES); trigger with `PATH=/bin` |
+| `shadow` | `login`, `passwd`, `chpasswd` | built without PAM (D-30); patches: default `PATH=/bin` (login.defs and the built-in fallbacks), `ENCRYPT_METHOD SHA512` (shadow's default without PAM is DES), and the login.defs keys Chimera removed because PAM did their work (`NOLOGINS_FILE`, `FAIL_DELAY`, `LASTLOG_ENAB`, `MOTD_FILE`, `OBSCURE_CHECKS_ENAB`); trigger with `PATH=/bin` |
 | `base-files` | | `securetty` in `/etc`, where shadow's `login` reads it (`CONSOLE`) |
 | `util-linux` | `umount -a -r` at shutdown; `mount`, `fsck` later | patch: built-in paths without `/usr`, `/sbin` and `/var/run`; fs helpers searched in `/bin`; `uuidd`'s service and user from `files-nonux`; no `runuser` (it needs PAM) |
 | `nonux-services` | our services | new, from `services/` (D-33); owns `/bin/init` |
@@ -97,8 +97,9 @@ Changes from step 2:
 
 - The root has `nonux-services` too, which brings dinit, the helpers,
   agetty, login and `umount`. The script checks that `/bin/init` is a
-  link to `dinit`, and that there is no PAM in the root (`/etc/pam.d`,
-  `/etc/security`, `/lib/security`, `libpam`).
+  link to `dinit`, and that there is no PAM in the root (no PAM package
+  in apk's database; no `/etc/pam.d`, `/etc/security`, `/lib/security`,
+  `/share/pam`, `unix_chkpwd` or `libpam*`).
 - What an installer would do, done and written down by the script: enable
   `getty-ttyS0` (QEMU's console is the serial port) and set root's password
   with the root's own `chpasswd` (`ROOT_PASSWORD`, default `nonux`). The
@@ -177,6 +178,29 @@ and what became of them:
   `/usr/lib/depmod.d` (not built for Nonux), and Chimera's moving
   bootstrap repository, which the cache keys cannot see.
 
+Second review, of dropping PAM (D-30), by another agent on the built
+packages in a test root:
+- Chimera's `login_defs.patch` had removed `NOLOGINS_FILE`, `FAIL_DELAY`,
+  `LASTLOG_ENAB`, `MOTD_FILE` and `OBSCURE_CHECKS_ENAB` (PAM did their
+  work): without PAM `/etc/nologin` was ignored and `passwd` checked
+  nothing. A third shadow patch adds them back.
+- `PREVENT_NO_AUTH` misses empty passwords kept in `/etc/shadow`
+  (upstream bug): written in D-30 and under "Open points".
+- The lint missed `share/pam`, `etc/security` and dangling links, and
+  printed a second, contradictory message for `etc/pam.d`: fixed, tried
+  on a package that installs `pam.d` and `share/pam`. The boot check now
+  asks apk's database too.
+- Tried without finding a problem: every hashing program (`chpasswd`,
+  `chgpasswd`, `newusers`, `gpasswd`, `passwd`) reads `ENCRYPT_METHOD`
+  (`$6$`; DES when the line is commented out, which the boot check
+  catches); no package of the image links or depends on libpam; nothing
+  needs `runuser`; no `/usr` or `/sbin` path in `login`, `su`, `passwd`,
+  `chpasswd`, `sulogin`, `newgrp` (except `sss_cache`, run only if
+  present); setuid modes as before.
+- Not changed: `shadow` and `util-linux` keep their `pkgrel`, so on the
+  laptop they must be rebuilt with `-f` (the boot check fails on an old
+  PAM build).
+
 ## Results
 
 _Filled in when the first full run ends._
@@ -194,9 +218,10 @@ _Filled in when the first full run ends._
 - `/etc/os-release` still says Chimera (base-files).
 - `useradd`'s `/usr/etc/skel` and `/sbin/nologin` strings: unused by the
   boot, to fix when those programs matter.
-- Without PAM, some `login.defs` keys take effect (for example
-  `FAILLOG_ENAB`, `MOTD_FILE`, `LOGIN_RETRIES`): the boot test checks the
-  password login, but the keys are still to review one by one.
+- shadow's `PREVENT_NO_AUTH` does not catch an empty password in
+  `/etc/shadow` (upstream bug, D-30): root with an empty password logs in
+  on the console. A boot check for empty passwords, or a patch, is still
+  to do.
 
 ## On Vic's laptop
 
