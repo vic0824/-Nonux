@@ -1,8 +1,8 @@
 #!/bin/sh
 # Prepares a GitHub Actions runner (Ubuntu) for cbuild with the Nonux
 # layout, as docs/build-wsl2.md does for Vic's laptop: bubblewrap, the
-# static apk of Chimera, user namespaces, a signing key and a build root on
-# the runner's larger disk. Run from the root of the repository.
+# static apk of Chimera, user namespaces, a signing key and the build root.
+# Run from the root of the repository.
 set -eu
 
 sudo apt-get update -qq
@@ -19,17 +19,10 @@ curl -fsSL https://repo.chimera-linux.org/apk/latest/sha256sums.txt |
 sudo install -m 755 apk-x86_64.static /usr/local/bin/apk
 rm apk-x86_64.static
 
-# the build root and the build directories on /mnt, which has more space
-# than / on the standard runners; no -dbg packages, nothing uses them here
-sudo mkdir -p /mnt/nonux
-sudo chown "$(id -u):$(id -g)" /mnt/nonux
 cd cports
-# keygen writes the [signing] section of etc/config.ini
+# keygen writes the [signing] section of etc/config.ini; no -dbg
+# packages, nothing uses them here
 ./cbuild keygen
-cat >> etc/config.ini <<'INI'
-[build]
-build_root = /mnt/nonux/bldroot
-build_dbg = no
-INI
+printf '[build]\nbuild_dbg = no\n' >> etc/config.ini
 ./cbuild binary-bootstrap
-df -h / /mnt
+df -h /

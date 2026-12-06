@@ -35,6 +35,10 @@ repeated here.
 | D-27 | Build dependencies at the version Chimera publishes | taken |
 | D-28 | Nonux's `<paths.h>` ahead of the build root's headers | taken |
 | D-29 | Our own kernel package, installed without Chimera's kernel scripts | taken |
+| D-30 | PAM: service files only in `/etc/pam.d`, no vendor directory | proposed |
+| D-31 | The kernel starts dinit directly, which reads only `/etc/dinit.d` | proposed |
+| D-32 | From `dinit-chimera` only the helper programs, in `/lib/dinit-chimera` | proposed |
+| D-33 | `nonux-services` packaged from `services/` through a link in cports | proposed |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -554,6 +558,119 @@ removed by hand or by a later upgrade.
 and change `linux-lts`'s configuration in place: it keeps Chimera's way of
 keeping old kernels, but means patching shell scripts we want to remove
 and a large diff to Chimera's configuration file at every sync.
+
+### D-30 — PAM: service files only in `/etc/pam.d` (6 December 2026)
+
+**Status:** proposed (phase 2 step 3).
+
+**Context.** Logging in needs PAM: Chimera's `login` (shadow), `su`,
+`passwd`, and later turnstile and doas are built with it. Chimera installs
+the PAM files of packages in `/usr/lib/pam.d` and the defaults of the
+modules (`limits.conf`, `access.conf`, ...) in a vendor directory,
+`/usr/share/pam`, with the administrator's copies in `/etc`: the cascade
+that D-18 removed for services. D-18 left `pam.d` open "until those
+packages are ported"; this is the time.
+
+**Proposal.**
+- libpam reads service files only from `/etc/pam.d` (a patch removes its
+  built-in `/usr/lib/pam.d`), and is built with no vendor directory, so the
+  modules' configuration is in `/etc/security` only.
+- cbuild moves `usr/lib/pam.d` to `etc/pam.d`, like the other `*.d`
+  directories of D-18; `depmod.d` (kmod) joins the list too.
+- `/etc/securetty` comes from base-files (Chimera puts it in the vendor
+  directory).
+
+**Pros**
+- One place to look, as for services; apk keeps the administrator's
+  changes (`.apk-new`), and `/etc` is under git.
+- It follows Chimera's choice of PAM, so later packages need no change of
+  design.
+
+**Cons**
+- The PAM files of packages become configuration files: an upgrade that
+  changes one the administrator edited leaves an `.apk-new` (as D-18).
+- libpam's own tests read the build root's PAM files, which are in
+  Chimera's `/usr/lib/pam.d`: they are skipped in the Nonux build, and
+  logging in during the boot test checks the library instead.
+
+**Alternative.** No PAM for now (shadow's `login` can do without it): fewer
+packages, but turnstile, doas and elogind expect PAM, so the question would
+come back.
+
+### D-31 — The kernel starts dinit directly, which reads only `/etc/dinit.d` (6 December 2026)
+
+**Status:** proposed (phase 2 step 3). Answers the first "to verify" of
+D-18b.
+
+**Proposal.**
+- `/bin/init` is a link to `dinit`, owned by `nonux-services`. The kernel
+  looks for `/bin/init` by itself (`hier.md`), so the boot needs no
+  `init=` option and no init script. Chimera's `init` script (81 lines)
+  cleans the environment and sets `PATH`: dinit does the same from
+  `/etc/dinit/environment` (`!clear`, `PATH=/bin`), which it reads at start.
+- dinit reads services only from `/etc/dinit.d` and `/run/dinit.d` (one
+  patch; upstream also reads `/usr/local/lib/dinit.d` and `/lib/dinit.d`),
+  and the user instance only from `/etc/dinit.d/user` and the user's home.
+  At shutdown dinit runs `/bin/umount -a -r` (util-linux) and
+  `/bin/swapoff -a` (second patch: upstream runs `/sbin/swapoff`).
+
+**Pros**
+- No shell between the kernel and dinit (A-1); one directory of services.
+
+**Cons**
+- Options of the init script are lost: core dump limit, `--quiet`, log
+  level and log file from `/etc/dinit/init`. If needed they can be given
+  to dinit on the kernel command line, after `--` (the kernel passes what
+  follows to init as arguments).
+
+### D-32 — From `dinit-chimera` only the helper programs (6 December 2026)
+
+**Status:** proposed (phase 2 step 3). Applies D-18b.
+
+**Proposal.** With the Nonux layout the `dinit-chimera` package keeps only
+its 12 C++ helpers (`mnt`, `sysctl`, `kmod`, `swap`, `hwclock`, ...), in
+`/lib/dinit-chimera/` (internal programs, `hier.md`): no services, scripts,
+`init`, tmpfiles, sysctl files or trigger, and so none of their
+dependencies (`snooze`, `tzdb`, `sulogin`, ...). Its source gets two
+patches, like every other package with paths: fragments (`sysctl.d`,
+`modules-load.d`, `binfmt.d`) only from `/etc` and `/run`, and mount
+helpers from `/bin`. D-18b said "built without changes": these patches
+change paths only, not what the helpers do; no fork of its services is
+kept.
+
+**Pros**
+- Our services call compiled programs, as D-18b wants, without rewriting
+  what Chimera already wrote in C++ (about 5,300 lines).
+- The changes are in the template and in two small patches: syncs with
+  Chimera stay simple.
+
+**Cons**
+- The helpers' command-line arguments are an interface we depend on: at
+  each sync, check that they have not changed (D-18b already says so).
+
+### D-33 — `nonux-services` packaged from `services/` through a link (6 December 2026)
+
+**Status:** proposed (phase 2 step 3).
+
+**Proposal.** The services live in `services/` of this repository (D-18b,
+`CLAUDE.md`). The cports template `main/nonux-services` has its `files`
+directory as a link to `../../../services`, which leads there when cports
+is the submodule of this repository, as it always is for Nonux builds. The
+template stops with a clear message when the link leads nowhere.
+
+**Pros**
+- A change to a service is one commit here, then a rebuild: no tarball, no
+  checksum, no second PR in cports while the services change every day.
+
+**Cons**
+- The template builds only from the submodule, not from a lone clone of
+  the fork.
+- The package version does not follow the services: a laptop that already
+  built `nonux-services` must rebuild it with `-f` after a change.
+
+**Alternative, for later.** A source tarball of this repository at a tag
+(`source = .../archive/<tag>.tar.gz`, with its `sha256`), the usual cports
+way, once the services change rarely (phase 4).
 
 ---
 
