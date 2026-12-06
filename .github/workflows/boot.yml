@@ -116,6 +116,9 @@ jobs:
       - name: Set up cbuild
         run: .github/ci/setup-cbuild.sh
 
+      - name: Fetch the sources hosted on Alpine's GitLab
+        run: .github/ci/fetch-alpine-sources.sh
+
       # the basic root (docs/phase-2-root.md) and the boot services with
       # what they need (docs/phase-2-services.md)
       - name: Build the packages
