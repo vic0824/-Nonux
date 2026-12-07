@@ -2,14 +2,15 @@
 # Fetch the sources hosted on gitlab.alpinelinux.org into cports/sources/
 # before cbuild runs. The GitLab instance answers cbuild's fetcher (Python
 # urllib) with "HTTP 418 I'm a teapot" from GitHub runners, so the tarballs
-# are fetched with curl, or rebuilt from a git clone when GitLab refuses
-# curl too. The sha256 is read from the template and checked here; cbuild
+# are fetched with curl, or rebuilt from a git clone, with a few tries
+# spread over minutes (GitLab's refusals come and go); the workflow keeps
+# them in a cache once they are right. The sha256 is read from the template and checked here; cbuild
 # checks it again.
 set -eu
 
 cd "$(dirname "$0")/../../cports"
 
-fetch() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
+fetch_once() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
     pkg=$1 repo=$2
     ver=$(sed -n 's/^pkgver = "\(.*\)"$/\1/p' "main/$pkg/template.py")
     sha=$(sed -n 's/^sha256 = "\(.*\)"$/\1/p' "main/$pkg/template.py")
@@ -17,14 +18,19 @@ fetch() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
     file="$repo-$tag.tar.gz"
     dir="sources/$pkg-$ver"
     mkdir -p "$dir"
+    # already there (from the cache) and right: nothing to do
+    if [ -f "$dir/$file" ] && echo "$sha  $dir/$file" | sha256sum -c - >/dev/null 2>&1; then
+        echo "$dir/$file: already present"
+        return 0
+    fi
     url="https://gitlab.alpinelinux.org/alpine/$repo/-/archive/$tag/$file"
     echo "fetching $url"
     if curl -fsSL --retry 3 -A "curl/nonux-ci" -o "$dir/$file" "$url" &&
         echo "$sha  $dir/$file" | sha256sum -c -; then
         return 0
     fi
-    # GitLab's web front answers GitHub's runners with HTTP 418; git over
-    # https is let through. GitLab makes its archives with git archive and
+    # When curl is refused, git over https may still get through. GitLab
+    # makes its archives with git archive and
     # gzip -n, so the same command gives the same bytes (sha256 checked).
     echo "cloning https://gitlab.alpinelinux.org/alpine/$repo.git at $tag"
     tmp=$(mktemp -d)
@@ -47,6 +53,17 @@ fetch() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
     rm -f "$dir/$file"
     echo "could not fetch $file for $pkg" >&2
     return 1
+}
+
+# GitLab's refusals come and go: up to 5 tries, 2 minutes apart
+fetch() {
+    n=1
+    until fetch_once "$@"; do
+        [ "$n" -lt 5 ] || return 1
+        n=$((n + 1))
+        echo "trying again in 2 minutes ($n of 5)"
+        sleep 120
+    done
 }
 
 fetch ca-certificates ca-certificates @VER@

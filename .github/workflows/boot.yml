@@ -116,8 +116,28 @@ jobs:
       - name: Set up cbuild
         run: .github/ci/setup-cbuild.sh
 
+      # Alpine's GitLab refuses GitHub's runners now and then (HTTP 418):
+      # once fetched and checked, the two tarballs are kept in the cache,
+      # keyed by the templates that name their version and sha256
+      # (saved right after the fetch, even if a later step fails)
+      - uses: actions/cache/restore@v4
+        id: alpine-sources
+        with:
+          path: |
+            cports/sources/ca-certificates-*
+            cports/sources/apk-tools-*
+          key: alpine-sources-${{ hashFiles('cports/main/ca-certificates/template.py', 'cports/main/apk-tools/template.py') }}
+
       - name: Fetch the sources hosted on Alpine's GitLab
         run: .github/ci/fetch-alpine-sources.sh
+
+      - uses: actions/cache/save@v4
+        if: steps.alpine-sources.outputs.cache-hit != 'true'
+        with:
+          path: |
+            cports/sources/ca-certificates-*
+            cports/sources/apk-tools-*
+          key: ${{ steps.alpine-sources.outputs.cache-primary-key }}
 
       # the basic root (docs/phase-2-root.md) and the boot services with
       # what they need (docs/phase-2-services.md)
