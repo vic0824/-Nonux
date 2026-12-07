@@ -228,6 +228,8 @@ jobs:
           cd cports/packages-nonux/main/x86_64
           ls
           apk mkndx --allow-untrusted -o Packages.adb ./*.apk
+          # apk looks for the old name in a local repository, as cbuild knows
+          ln -f Packages.adb APKINDEX.tar.gz
 
       # without apk-tools in the artifacts (see the packages job), the
       # checks leave apk out
