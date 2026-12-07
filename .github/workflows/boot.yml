@@ -128,11 +128,20 @@ jobs:
             cports/sources/apk-tools-*
           key: alpine-sources-${{ hashFiles('cports/main/ca-certificates/template.py', 'cports/main/apk-tools/template.py') }}
 
+      # If GitLab refuses every try, the run goes on without apk-tools and
+      # ca-certificates (WITHOUT_APK=1 in the checks), with a warning
       - name: Fetch the sources hosted on Alpine's GitLab
-        run: .github/ci/fetch-alpine-sources.sh
+        id: alpine
+        run: |
+          if .github/ci/fetch-alpine-sources.sh; then
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Alpine's GitLab refused the runner: apk-tools and ca-certificates are left out of this run (WITHOUT_APK=1)"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/cache/save@v4
-        if: steps.alpine-sources.outputs.cache-hit != 'true'
+        if: steps.alpine-sources.outputs.cache-hit != 'true' && steps.alpine.outputs.skip == '0'
         with:
           path: |
             cports/sources/ca-certificates-*
@@ -142,6 +151,8 @@ jobs:
       # the basic root (docs/phase-2-root.md) and the boot services with
       # what they need (docs/phase-2-services.md)
       - name: Build the packages
+        env:
+          SKIP_ALPINE: ${{ steps.alpine.outputs.skip }}
         run: |
           cd cports
           for p in base-files base-shells musl zlib-ng-compat zstd ncurses \
@@ -149,6 +160,7 @@ jobs:
               sd-tools chimerautils ca-certificates apk-tools \
               dinit dinit-chimera kmod shadow \
               nyagetty util-linux nonux-services; do
+            case "$SKIP_ALPINE:$p" in 1:ca-certificates|1:apk-tools) continue ;; esac
             echo "::group::$p"
             # one retry: dinit's pseudo-cycle test times out now and then
             # under load (also seen in the cloud); a second failure is real
@@ -217,8 +229,16 @@ jobs:
           ls
           apk mkndx --allow-untrusted -o Packages.adb ./*.apk
 
+      # without apk-tools in the artifacts (see the packages job), the
+      # checks leave apk out
       - name: Basic root (image/check-root.sh)
-        run: image/check-root.sh
+        run: |
+          ls cports/packages-nonux/main/x86_64/apk-tools-[0-9]*.apk >/dev/null 2>&1 ||
+            export WITHOUT_APK=1
+          image/check-root.sh
 
       - name: Boot to login (image/boot-qemu.sh --check)
-        run: image/boot-qemu.sh --check
+        run: |
+          ls cports/packages-nonux/main/x86_64/apk-tools-[0-9]*.apk >/dev/null 2>&1 ||
+            export WITHOUT_APK=1
+          image/boot-qemu.sh --check
