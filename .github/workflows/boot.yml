@@ -130,7 +130,12 @@ jobs:
               dinit dinit-chimera kmod shadow \
               nyagetty util-linux nonux-services; do
             echo "::group::$p"
-            ./cbuild -r packages-nonux pkg "main/$p"
+            # one retry: dinit's pseudo-cycle test times out now and then
+            # under load (also seen in the cloud); a second failure is real
+            ./cbuild -r packages-nonux pkg "main/$p" || {
+              echo "::warning::$p failed once, building it again"
+              ./cbuild -r packages-nonux pkg "main/$p"
+            }
             echo "::endgroup::"
           done
           mkdir -p ../out

@@ -75,8 +75,9 @@ path translation does not touch.
 - `util-linux` takes the bash completion directory from the build root's
   `bash-completion.pc` (`/usr/share/...`): overridden through pkgconf's
   `PKG_CONFIG_BASH_COMPLETION_COMPLETIONSDIR`.
-- dinit's integration test `pseudo-cycle` timed out once, under load, and
-  passed on the next build.
+- dinit's integration test `pseudo-cycle` times out now and then under
+  load (once in the cloud, once on GitHub): the workflow builds a package
+  a second time after a failure, and a second failure stops the run.
 - On GitHub's Ubuntu 26.04 runners AppArmor confines bwrap, and apk could
   not run the packages' scripts in cbuild's build root ("execve:
   Permission denied"): the workflow unloads AppArmor.
