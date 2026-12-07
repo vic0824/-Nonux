@@ -5,9 +5,9 @@ packages that the boot needs and Nonux's own services (D-18b), so that the
 image of [`phase-2-boot.md`](phase-2-boot.md) boots to a login prompt
 instead of `/bin/sh`. 6 December 2026.
 
-**Status:** packages and services written and built in the cloud; the
-whole image is built and booted on GitHub (`.github/workflows/boot.yml`),
-results below. D-30 (no PAM) is taken; D-31 to D-33 are proposed.
+**Status:** done on GitHub on 7 December 2026: the image boots to a login
+prompt from six disk types and root logs in without PAM (results below);
+not yet run on Vic's laptop. D-30 (no PAM) is taken; D-31 to D-33 are proposed.
 
 ## How the boot goes
 
@@ -204,7 +204,35 @@ packages in a test root:
 
 ## Results
 
-_Filled in when the first full run ends._
+**GitHub, 7 December 2026** (workflow `Boot`, commit `d731948`, Ubuntu
+26.04 runner with KVM; kernel and LLVM from the cache):
+
+- `image/check-root.sh`: "All good", with apk-tools and ca-certificates in
+  the root (apk installed `acl-progs` inside it).
+- `image/boot-qemu.sh --check`: "All good" from all six disk types
+  (virtio, sata, ide, nvme, usb, scsi). Each boot: the kernel mounted the
+  root and ran `/bin/init` (dinit) by itself, our services brought the
+  system up, root logged in on the serial console with its password,
+  checked against `/etc/shadow` with no PAM, and the shell answered
+  `init=/bin/dinit usr=no mods=yes rw=w run=1 host=nonux
+  poweroff=/bin/poweroff wtmp=yes system=started user=root`; `poweroff`
+  left the root clean. The control boot, stopped without powering off,
+  left a root that needs journal recovery, as it should.
+- The root password was hashed with SHA-512 by `chpasswd` without `-c`
+  (`ENCRYPT_METHOD` in `login.defs`), and the root holds no PAM.
+
+Fixes the runs needed on GitHub, none of them in Nonux's own code paths:
+- Alpine's GitLab answers GitHub's runners with HTTP 418, for curl and git
+  alike, but only at times: `.github/ci/fetch-alpine-sources.sh` tries
+  five times, the checked tarballs are kept in an Actions cache, and when
+  GitLab refuses every try the run goes on without apk-tools and
+  ca-certificates (`WITHOUT_APK=1`), with a warning.
+- dinit's `pseudo-cycle` test timed out once under load: a package is
+  built a second time after a failure.
+- apk reads a local repository's index as `APKINDEX.tar.gz`: the boot job
+  links `Packages.adb` to it, as cbuild does.
+- `dumpe2fs` could not read `boot.img?offset=...` on the runner: the
+  script copies the partition out with `dd` first.
 
 ## Open points
 
@@ -226,4 +254,18 @@ _Filled in when the first full run ends._
 
 ## On Vic's laptop
 
-_Steps to be written with the results._
+Not run yet. On the branch of this step, with the packages of steps 1 and
+2 already built:
+
+1. Rebuild with `-f` the packages that this step changes at the same
+   version (cbuild skips a version already in the repository; the boot
+   check fails on an old PAM build): in `cports`,
+   `for p in base-files shadow util-linux; do CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux -f pkg main/$p; done`.
+2. Build the new packages: in `cports`, for each of `dinit dinit-chimera
+   kmod nyagetty nonux-services`,
+   `CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>`.
+3. From the Nonux directory: `image/boot-qemu.sh --check`. It should end
+   with "All good" after six boots, each with a login as root (password
+   `nonux`, or `ROOT_PASSWORD`).
+4. `image/boot-qemu.sh` alone boots to the login prompt in the terminal;
+   log in as root, and `poweroff` leaves.
