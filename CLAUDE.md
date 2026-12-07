@@ -13,9 +13,11 @@ The normative specification is `docs/hier.md` (machine-readable form:
   headers in `/include`, data in `/share`, configuration in `/etc`.
 - A package's internal executables in `/lib/<package>/`.
 - dinit services and package defaults (`tmpfiles.d`, `sysusers.d`,
-  `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`, `profile.d`,
-  `shells.d`) only in `/etc`: never a defaults directory in `/lib` with
-  overrides in `/etc` (D-18, H-8, H-10).
+  `sysctl.d`, `modprobe.d`, `depmod.d`, `modules-load.d`, `binfmt.d`,
+  `profile.d`, `shells.d`) only in `/etc`: never a defaults
+  directory in `/lib` with overrides in `/etc` (D-18, H-8, H-10).
+- No PAM (D-30): programs check `/etc/shadow` themselves; packages are
+  built without PAM.
 - Forbidden: `/usr`, `/usr/local`, `/sbin`, `/lib64`, `/lib32`, `/libexec`,
   `/opt`, `/media`, `/srv`, `/var/run`, `/var/lock`, `/var/tmp`.
 - **Never add compatibility symlinks** to the forbidden paths, not even as a
@@ -29,9 +31,11 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `docs/` — specification, decisions, technical notes.
 - `cports/` — submodule: fork of `chimera-linux/cports`, branch `nonux`.
   Changes to the build system and to packages are made there.
-- `services/` (to be created in phase 2) — our own dinit boot services. They
-  call programs directly; a shell script is allowed only as a documented
-  exception (D-18b). `dinit-chimera` is not modified.
+- `services/` — our own dinit boot services (D-18b), packaged by
+  `cports/main/nonux-services` (its `files` is a link here, D-33). They
+  call programs directly; a shell script is allowed only as an exception
+  listed in `services/EXCEPTIONS.md`. Of `dinit-chimera` only the helper
+  programs are used (D-32); its services are not forked.
 - `tools/usr-inventory/` — inventory of the references to `/usr` in cports.
 - `tools/tests/` — tests of the specification.
 - `image/check-host.sh` — checks the requirements of the development machine.
@@ -41,10 +45,16 @@ updated together: `tools/tests/test_hier.py` checks this.
   (`docs/phase-1-llvm.md`).
 - `image/check-root.sh` — checks the basic root (shell, core utilities,
   apk) without `/usr` after the build (`docs/phase-2-root.md`).
-- `image/boot-qemu.sh` — builds a disk image from the basic root and the
-  `linux-nonux` kernel and boots it in QEMU with no initramfs
-  (`docs/phase-2-boot.md`).
+- `image/boot-qemu.sh` — builds a disk image from the basic root, the
+  `linux-nonux` kernel and `nonux-services`, and boots it in QEMU with no
+  initramfs to a login prompt (`docs/phase-2-boot.md`,
+  `docs/phase-2-services.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
+- `.github/workflows/boot.yml` — builds the packages of the image (kernel
+  and LLVM cached) and runs `check-root.sh` and `boot-qemu.sh --check` on
+  GitHub; `.github/ci/setup-cbuild.sh` prepares the runner and
+  `.github/ci/fetch-alpine-sources.sh` fetches the sources that Alpine's
+  GitLab refuses to give cbuild.
 
 The directories foreseen by the plan and not yet created
 (`tools/path-audit/`, `tools/shebang-fix/`, `etc-template/`) are added when

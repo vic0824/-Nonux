@@ -1,0 +1,4 @@
+# Kernel settings from /etc/sysctl.d (D-18) and /etc/sysctl.conf.
+type = scripted
+command = /lib/dinit-chimera/sysctl
+depends-on: pseudofs

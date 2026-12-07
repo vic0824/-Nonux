@@ -20,7 +20,7 @@ for the layout. The same specification exists in machine-readable form in
 | `/lib/<package>/` | Internal executables not meant for the `PATH` (the equivalent of `libexec`) | Decision D-6 |
 | `/include` | C/C++ headers | |
 | `/share` | Architecture-independent data: man, locale, icons, fonts, package data | |
-| `/etc` | Configuration, including dinit services and package defaults (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `modules-load.d`, `binfmt.d`), shell profile fragments (`profile.d`) and the shells packages add to `/etc/shells` (`shells.d`) | Under git. Decisions D-18, H-8 and H-10 |
+| `/etc` | Configuration, including dinit services and package defaults (`dinit.d`, `tmpfiles.d`, `sysusers.d`, `sysctl.d`, `modprobe.d`, `depmod.d`, `modules-load.d`, `binfmt.d`), shell profile fragments (`profile.d`) and the shells packages add to `/etc/shells` (`shells.d`) | Under git. Decisions D-18, H-8 and H-10 |
 | `/var` | Persistent variable data: `log/`, `cache/`, `lib/` (service state), `spool/` | |
 | `/run` | Runtime data | tmpfs |
 | `/tmp` | Temporary files | tmpfs |
@@ -102,11 +102,11 @@ Points to verify in phase 1 (prefix `/`):
 
 | Path | Status |
 |----------|-------|
-| init | The kernel tries, in order, `/sbin/init`, `/etc/init`, `/bin/init`, `/bin/sh`: `/bin/init` works without parameters. |
+| init | The kernel tries, in order, `/sbin/init`, `/etc/init`, `/bin/init`, `/bin/sh`: `/bin/init` works without parameters. It is a link to `dinit`, from `nonux-services` (D-31). |
 | `/lib/modules` | Already compliant. |
 | `/lib/firmware` | Already compliant. |
 | `/sbin/modprobe`, `/sbin/hotplug` | Default paths of `kernel.modprobe` and of the uevent helper: set to `/bin/modprobe` with `CONFIG_MODPROBE_PATH` (or sysctl), and disable the uevent helper. |
-| `/sbin/poweroff` | Default of `kernel.poweroff_cmd`: set via sysctl. |
+| `/sbin/poweroff` | Default of `kernel.poweroff_cmd`: set to `/bin/poweroff` via sysctl (`/etc/sysctl.d/10-nonux.conf`, from `nonux-services`). |
 | `/sbin/reboot`, `/sbin/request-key` | Hard-coded in the kernel (`orderly_reboot()`, used on hardware protection events, and key requests from the kernel, e.g. NFS), with no sysctl: open, see `phase-2-boot.md`. Others in code Nonux does not use (cgroup v1 release agent, nfsd, ocfs2). |
 
 ## Special cases

@@ -1,0 +1,6 @@
+# The service dinit starts at boot: the system, then everything enabled
+# in boot.d (a link there per service; the packages' and the
+# administrator's links live in the same directory, D-18).
+type = internal
+depends-on: system
+waits-for.d: /etc/dinit.d/boot.d

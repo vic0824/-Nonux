@@ -1,0 +1,4 @@
+# /proc, /sys, /dev, /dev/pts, /dev/shm and the other kernel filesystems;
+# the root stays as the kernel mounted it, made a shared mount.
+type = scripted
+command = /lib/dinit-chimera/mnt prepare rshared

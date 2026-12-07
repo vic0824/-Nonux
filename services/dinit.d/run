@@ -1,0 +1,4 @@
+# /run, a tmpfs of at most 10% of the memory.
+type = scripted
+command = /lib/dinit-chimera/mnt try /run tmpfs tmpfs nodev,noexec,nosuid,size=10%,mode=0755
+depends-on: pseudofs

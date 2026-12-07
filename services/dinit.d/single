@@ -1,0 +1,5 @@
+# The same as recovery, for the kernel option "single".
+type = process
+command = /bin/sulogin
+restart = false
+options: runs-on-console

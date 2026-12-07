@@ -1,0 +1,9 @@
+# Login prompt on the first virtual console. Enabled by default.
+type = process
+command = /bin/agetty --noclear tty1 38400 linux
+restart = true
+smooth-recovery = true
+termsignal = HUP
+inittab-id = 1
+inittab-line = tty1
+depends-on: system

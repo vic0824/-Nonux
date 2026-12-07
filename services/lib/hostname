@@ -1,0 +1,17 @@
+#!/bin/sh
+# Sets the host name from /etc/hostname: exception E-1 to "no shell scripts
+# at boot" (D-18b), see EXCEPTIONS.md. The name is the first line that is
+# neither empty nor a comment, without surrounding blanks or a final CR;
+# "nonux" when there is none (tmpfiles writes "nonux" to /etc/hostname if
+# the file does not exist).
+cr="$(printf '\r')"
+name=
+if [ -r /etc/hostname ]; then
+    while read -r line || [ -n "$line" ]; do
+        line="${line%"$cr"}"
+        case "$line" in ''|'#'*) continue ;; esac
+        name="$line"
+        break
+    done < /etc/hostname
+fi
+exec /bin/hostname "${name:-nonux}"

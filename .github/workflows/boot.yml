@@ -1,0 +1,246 @@
+# Builds the Nonux packages of the bootable image (phase 2) and boots the
+# image in QEMU to a login prompt: image/check-root.sh and
+# image/boot-qemu.sh --check. Long runs go to GitHub (decided by Vic on
+# 5 December 2026): the cloud environment cannot download from kernel.org
+# or gitlab.alpinelinux.org.
+#
+# The kernel and LLVM take hours and change rarely: each has its own job,
+# and its packages are cached under a key made from its templates and
+# cbuild. Everything else is built at every run.
+name: Boot
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cports"
+      - "services/**"
+      - "image/**"
+      - ".github/ci/**"
+      - ".github/workflows/boot.yml"
+  pull_request:
+    paths:
+      - "cports"
+      - "services/**"
+      - "image/**"
+      - ".github/ci/**"
+      - ".github/workflows/boot.yml"
+
+permissions:
+  contents: read
+
+# a new push waits for the running workflow instead of cancelling it: a
+# cancelled kernel or LLVM build would not save its cache
+concurrency:
+  group: boot-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CBUILD_TARGET_PREFIX: /
+
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: linux-nonux-${{ hashFiles('cports/main/linux-nonux/**', 'cports/main/linux-lts/**', 'cports/src/**', '.github/ci/setup-cbuild.sh') }}
+
+      - name: Set up cbuild
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: .github/ci/setup-cbuild.sh
+
+      - name: Build linux-nonux
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd cports
+          ./cbuild -r packages-nonux pkg main/linux-nonux
+          mkdir -p ../out
+          cp packages-nonux/main/x86_64/linux-nonux-*.apk ../out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: out/
+          retention-days: 7
+
+  llvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: llvm-${{ hashFiles('cports/main/llvm23/**', 'cports/main/llvm/**', 'cports/src/**', '.github/ci/setup-cbuild.sh') }}
+
+      - name: Set up cbuild
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: .github/ci/setup-cbuild.sh
+
+      - name: Build llvm23 and llvm
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd cports
+          for p in llvm23 llvm; do
+            ./cbuild -r packages-nonux pkg "main/$p"
+          done
+          mkdir -p ../out
+          cp packages-nonux/main/x86_64/*.apk ../out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llvm
+          path: out/
+          retention-days: 7
+
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up cbuild
+        run: .github/ci/setup-cbuild.sh
+
+      # Alpine's GitLab refuses GitHub's runners now and then (HTTP 418):
+      # once fetched and checked, the two tarballs are kept in the cache,
+      # keyed by the templates that name their version and sha256
+      # (saved right after the fetch, even if a later step fails)
+      - uses: actions/cache/restore@v4
+        id: alpine-sources
+        with:
+          path: |
+            cports/sources/ca-certificates-*
+            cports/sources/apk-tools-*
+          key: alpine-sources-${{ hashFiles('cports/main/ca-certificates/template.py', 'cports/main/apk-tools/template.py') }}
+
+      # If GitLab refuses every try, the run goes on without apk-tools and
+      # ca-certificates (WITHOUT_APK=1 in the checks), with a warning
+      - name: Fetch the sources hosted on Alpine's GitLab
+        id: alpine
+        run: |
+          if .github/ci/fetch-alpine-sources.sh; then
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Alpine's GitLab refused the runner: apk-tools and ca-certificates are left out of this run (WITHOUT_APK=1)"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/cache/save@v4
+        if: steps.alpine-sources.outputs.cache-hit != 'true' && steps.alpine.outputs.skip == '0'
+        with:
+          path: |
+            cports/sources/ca-certificates-*
+            cports/sources/apk-tools-*
+          key: ${{ steps.alpine-sources.outputs.cache-primary-key }}
+
+      # the basic root (docs/phase-2-root.md) and the boot services with
+      # what they need (docs/phase-2-services.md)
+      - name: Build the packages
+        env:
+          SKIP_ALPINE: ${{ steps.alpine.outputs.skip }}
+        run: |
+          cd cports
+          for p in base-files base-shells musl zlib-ng-compat zstd ncurses \
+              libedit xz bzip2 attr acl libxo libcap openssl3 debianutils \
+              sd-tools chimerautils ca-certificates apk-tools \
+              dinit dinit-chimera kmod shadow \
+              nyagetty util-linux nonux-services; do
+            case "$SKIP_ALPINE:$p" in 1:ca-certificates|1:apk-tools) continue ;; esac
+            echo "::group::$p"
+            # one retry: dinit's pseudo-cycle test times out now and then
+            # under load (also seen in the cloud); a second failure is real
+            ./cbuild -r packages-nonux pkg "main/$p" || {
+              echo "::warning::$p failed once, building it again"
+              ./cbuild -r packages-nonux pkg "main/$p"
+            }
+            echo "::endgroup::"
+          done
+          mkdir -p ../out
+          cp packages-nonux/main/x86_64/*.apk ../out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: out/
+          retention-days: 7
+
+  boot:
+    needs: [kernel, llvm, packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      # one directory per job; a package built by two jobs (one of them
+      # maybe from a stale cache) would otherwise silently replace the other
+      - name: Gather the packages
+        run: |
+          dups="$(find artifacts -name '*.apk' -printf '%f\n' | sort | uniq -d)"
+          if [ -n "$dups" ]; then
+            echo "::error::packages built by more than one job: $dups"
+            exit 1
+          fi
+          mkdir -p cports/packages-nonux/main/x86_64
+          find artifacts -name '*.apk' -exec mv -t cports/packages-nonux/main/x86_64 {} +
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap qemu-system-x86 fdisk \
+            e2fsprogs binutils >/dev/null
+          curl -fsSLO https://repo.chimera-linux.org/apk/latest/apk-x86_64.static
+          curl -fsSL https://repo.chimera-linux.org/apk/latest/sha256sums.txt |
+            grep ' apk-x86_64.static$' | sha256sum -c -
+          sudo install -m 755 apk-x86_64.static /usr/local/bin/apk
+          # see .github/ci/setup-cbuild.sh
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo aa-teardown >/dev/null 2>&1 || :
+          # KVM for the boots, when the runner has it
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || :
+          ls -l /dev/kvm || :
+
+      - name: Index of the packages
+        run: |
+          cd cports/packages-nonux/main/x86_64
+          ls
+          apk mkndx --allow-untrusted -o Packages.adb ./*.apk
+          # apk looks for the old name in a local repository, as cbuild knows
+          ln -f Packages.adb APKINDEX.tar.gz
+
+      # without apk-tools in the artifacts (see the packages job), the
+      # checks leave apk out
+      - name: Basic root (image/check-root.sh)
+        run: |
+          ls cports/packages-nonux/main/x86_64/apk-tools-[0-9]*.apk >/dev/null 2>&1 ||
+            export WITHOUT_APK=1
+          image/check-root.sh
+
+      - name: Boot to login (image/boot-qemu.sh --check)
+        run: |
+          ls cports/packages-nonux/main/x86_64/apk-tools-[0-9]*.apk >/dev/null 2>&1 ||
+            export WITHOUT_APK=1
+          image/boot-qemu.sh --check
