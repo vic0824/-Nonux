@@ -231,8 +231,15 @@ send() {
 # Whether the root filesystem of the image was unmounted: with a journal,
 # ext4 says "clean" even while mounted; needs_recovery is the real sign
 root_unmounted() {
-    fs="$(dumpe2fs -h "$IMG?offset=1048576" 2>/dev/null)" ||
+    # a copy of the partition: dumpe2fs's "image?offset=" syntax worked
+    # with e2fsprogs 1.47.0 but not on GitHub's runners
+    dd if="$IMG" of="$WORK/part.img" bs=1M skip=1 conv=sparse status=none ||
+        fail "could not copy the root partition out of $IMG"
+    fs="$(dumpe2fs -h "$WORK/part.img" 2>"$WORK/dumpe2fs.err")" || {
+        cat "$WORK/dumpe2fs.err" >&2
         fail "dumpe2fs could not read the root partition of $IMG"
+    }
+    rm -f "$WORK/part.img"
     printf '%s\n' "$fs" | grep -q '^Filesystem state: *clean$' || return 1
     ! printf '%s\n' "$fs" | grep '^Filesystem features:' | grep -qw needs_recovery
 }
