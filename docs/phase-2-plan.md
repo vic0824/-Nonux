@@ -39,7 +39,7 @@ Done on 5 December 2026, in the cloud and on Vic's laptop:
 whatever failed on the way (paths, missing drivers, devices) is written down
 with how it was fixed or why it is left for later.
 
-### Step 3 — Our own boot services (D-18b), tested on that image (boots on GitHub, 7 December; laptop pending)
+### Step 3 — Our own boot services (D-18b), tested on that image (done: boots on GitHub, 7 December, and on Vic's laptop, 8 December)
 
 Work and results: [`phase-2-services.md`](phase-2-services.md).
 

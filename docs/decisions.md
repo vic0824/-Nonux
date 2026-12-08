@@ -36,9 +36,9 @@ repeated here.
 | D-28 | Nonux's `<paths.h>` ahead of the build root's headers | taken |
 | D-29 | Our own kernel package, installed without Chimera's kernel scripts | taken |
 | D-30 | No PAM: login, su and passwd check `/etc/shadow` themselves | taken |
-| D-31 | The kernel starts dinit directly, which reads only `/etc/dinit.d` | proposed |
-| D-32 | From `dinit-chimera` only the helper programs, in `/lib/dinit-chimera` | proposed |
-| D-33 | `nonux-services` packaged from `services/` through a link in cports | proposed |
+| D-31 | The kernel starts dinit directly, which reads only `/etc/dinit.d` | taken |
+| D-32 | From `dinit-chimera` only the helper programs, in `/lib/dinit-chimera` | taken |
+| D-33 | `nonux-services` packaged from `services/` through a link in cports | taken |
 | D-34 | Graphical desktop without PAM: which one, and how a session starts | open, later |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
@@ -618,8 +618,8 @@ desktop open, at the cost of the layer above.
 
 ### D-31 — The kernel starts dinit directly, which reads only `/etc/dinit.d` (6 December 2026)
 
-**Status:** proposed (phase 2 step 3). Answers the first "to verify" of
-D-18b.
+**Status:** taken by Vic on 8 December 2026 (phase 2 step 3). Answers the
+first "to verify" of D-18b.
 
 **Proposal.**
 - `/bin/init` is a link to `dinit`, owned by `nonux-services`. The kernel
@@ -644,7 +644,7 @@ D-18b.
 
 ### D-32 — From `dinit-chimera` only the helper programs (6 December 2026)
 
-**Status:** proposed (phase 2 step 3). Applies D-18b.
+**Status:** taken by Vic on 8 December 2026 (phase 2 step 3). Applies D-18b.
 
 **Proposal.** With the Nonux layout the `dinit-chimera` package keeps only
 its 12 C++ helpers (`mnt`, `sysctl`, `kmod`, `swap`, `hwclock`, ...), in
@@ -669,7 +669,8 @@ kept.
 
 ### D-33 — `nonux-services` packaged from `services/` through a link (6 December 2026)
 
-**Status:** proposed (phase 2 step 3).
+**Status:** taken by Vic on 8 December 2026 (phase 2 step 3), with the
+alternative below kept as a follow-up for phase 4.
 
 **Proposal.** The services live in `services/` of this repository (D-18b,
 `CLAUDE.md`). The cports template `main/nonux-services` has its `files`
@@ -687,7 +688,7 @@ template stops with a clear message when the link leads nowhere.
 - The package version does not follow the services: a laptop that already
   built `nonux-services` must rebuild it with `-f` after a change.
 
-**Alternative, for later.** A source tarball of this repository at a tag
+**Alternative, for later (follow-up, phase 4).** A source tarball of this repository at a tag
 (`source = .../archive/<tag>.tar.gz`, with its `sha256`), the usual cports
 way, once the services change rarely (phase 4).
 
