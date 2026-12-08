@@ -7,7 +7,8 @@ instead of `/bin/sh`. 6 December 2026.
 
 **Status:** done on GitHub on 7 December 2026: the image boots to a login
 prompt from six disk types and root logs in without PAM (results below);
-not yet run on Vic's laptop. D-30 (no PAM) is taken; D-31 to D-33 are proposed.
+run again on Vic's laptop on 8 December 2026, with the same result. D-30
+(no PAM) and D-31 to D-33 are taken.
 
 ## How the boot goes
 
@@ -254,8 +255,12 @@ Fixes the runs needed on GitHub, none of them in Nonux's own code paths:
 
 ## On Vic's laptop
 
-Not run yet. On the branch of this step, with the packages of steps 1 and
-2 already built:
+Run on 8 December 2026 on `main` (after -Nonux#26 and cports#9 were
+merged), following the steps below: `image/boot-qemu.sh --check` ended
+with "All good" after booting from virtio, sata, ide, nvme, usb and scsi,
+each time with root logged in and a clean poweroff.
+
+The steps, with the packages of steps 1 and 2 already built:
 
 1. Rebuild with `-f` the packages that this step changes at the same
    version (cbuild skips a version already in the repository; the boot
