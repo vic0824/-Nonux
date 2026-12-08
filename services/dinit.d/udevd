@@ -1,0 +1,8 @@
+# The device manager: links and permissions of device nodes, and the
+# kernel modules of the devices it is told about, from the rules in
+# /etc/udev/rules.d (D-35). Supervised; restarted if it dies.
+type = process
+command = /lib/udev/udevd
+smooth-recovery = true
+depends-on: pseudofs
+depends-on: run

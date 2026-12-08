@@ -5,7 +5,8 @@
 # boot services (nonux-services, with dinit), installed with apk alone into
 # an empty root, put on a disk image with a plain ext4 root partition, an
 # ext4 partition for /home and a swap partition, all three in /etc/fstab,
-# and booted with the kernel starting dinit by itself.
+# and two partitions for a RAID 1 array, and booted with the kernel starting
+# dinit by itself; udev runs at boot.
 #
 # Run it as a normal user, after the builds listed at the top of
 # image/check-root.sh and, in the cports directory, of the packages listed
@@ -21,7 +22,10 @@
 #   and powers it off, once for each disk type in $DISKS; after each boot
 #   it checks that the root and /home filesystems were left clean. On the
 #   first disk type it also checks that fsck repairs /home at boot, and
-#   that the boot stops at the recovery prompt when fsck cannot.
+#   that the boot stops at the recovery prompt when fsck cannot; it makes a
+#   RAID 1 array with an LVM volume on it, mounted on /mnt, from the running
+#   system, and checks that later boots assemble, activate, check and mount
+#   it, also with one of the two RAID disks wiped (the array runs degraded).
 #
 # Environment:
 #   DISKS          disk types to try: virtio sata ide nvme usb scsi (default
@@ -125,8 +129,15 @@ KVER="${KERNEL##*/vmlinuz-}"
     fail "/bin/init is not a link to dinit"
 for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     lib/dinit-chimera/mnt lib/dinit-chimera/swap lib/nonux-services/fsck \
-    bin/agetty bin/login bin/umount bin/fsck bin/fsck.ext4 bin/e2fsck; do
+    bin/agetty bin/login bin/umount bin/fsck bin/fsck.ext4 bin/e2fsck \
+    lib/udev/udevd bin/udevadm etc/udev/rules.d/60-persistent-storage.rules \
+    etc/udev/hwdb.bin bin/mdadm etc/udev/rules.d/64-md-raid-assembly.rules \
+    bin/lvm etc/udev/rules.d/69-dm-lvm.rules etc/udev/rules.d/10-dm.rules; do
     [ -e "$ROOT/$f" ] || fail "/$f missing"
+done
+# udev's rules and hwdb sources are package defaults in /etc/udev (D-35)
+for f in lib/udev/rules.d lib/udev/hwdb.d; do
+    if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then fail "the root has /$f (D-35)"; fi
 done
 # no PAM (D-30): no PAM package, files, modules or helpers
 for p in linux-pam linux-pam-libs linux-pam-base; do
@@ -145,7 +156,7 @@ done
 echo "   kernel $KVER; $(ls "$ROOT" | tr '\n' ' ')"
 # the kernel must have no module in the way of the root (D-22)
 for o in BLK_DEV_INITRD EXT4_FS VIRTIO_BLK SATA_AHCI BLK_DEV_NVME USB_STORAGE \
-    USB_XHCI_PCI SCSI_VIRTIO BLK_DEV_SD; do
+    USB_XHCI_PCI SCSI_VIRTIO BLK_DEV_SD BLK_DEV_DM MD; do
     grep -qx "CONFIG_$o=y" "$ROOT/boot/config-$KVER" ||
         fail "CONFIG_$o is not built in (/boot/config-$KVER)"
 done
@@ -170,22 +181,35 @@ echo "== 2. Disk image: GPT with the root, /home and swap: $IMG"
 SIZE_MB=$(( $(sudo du -sm "$ROOT" | cut -f1) * 2 + 256 ))
 HOME_MB=64
 SWAP_MB=64
+RAID_MB=32
 rm -f "$IMG" "$WORK/part.img"
-truncate -s "$(( SIZE_MB + HOME_MB + SWAP_MB + 2 ))M" "$IMG"
-printf 'label: gpt\nsize=%s, type=linux, name=nonux-root\nsize=%s, type=linux, name=nonux-home\nsize=%s, type=swap, name=nonux-swap\n' \
-    "$(( SIZE_MB * 2048 ))" "$(( HOME_MB * 2048 ))" "$(( SWAP_MB * 2048 ))" |
-    sfdisk --quiet "$IMG"
+truncate -s "$(( SIZE_MB + HOME_MB + SWAP_MB + 2 * RAID_MB + 2 ))M" "$IMG"
+# two empty partitions for the RAID 1 array (Linux RAID type)
+RAID_TYPE=A19D880F-05FC-4D3B-A006-743F0F84911E
+{
+    printf 'label: gpt\n'
+    printf 'size=%s, type=linux, name=nonux-root\n' "$(( SIZE_MB * 2048 ))"
+    printf 'size=%s, type=linux, name=nonux-home\n' "$(( HOME_MB * 2048 ))"
+    printf 'size=%s, type=swap, name=nonux-swap\n' "$(( SWAP_MB * 2048 ))"
+    printf 'size=%s, type=%s, name=nonux-raid-a\n' "$(( RAID_MB * 2048 ))" "$RAID_TYPE"
+    printf 'size=%s, type=%s, name=nonux-raid-b\n' "$(( RAID_MB * 2048 ))" "$RAID_TYPE"
+} | sfdisk --quiet "$IMG"
 PARTUUID="$(sfdisk --part-uuid "$IMG" 1)"
 HOME_PARTUUID="$(sfdisk --part-uuid "$IMG" 2)"
 SWAP_PARTUUID="$(sfdisk --part-uuid "$IMG" 3)"
 [ -n "$PARTUUID" ] && [ -n "$HOME_PARTUUID" ] && [ -n "$SWAP_PARTUUID" ] ||
     fail "no PARTUUID for the partitions"
+# sfdisk prints them in upper case; blkid (fsck, mount) and udev's links
+# in /dev/disk/by-partuuid have them in lower case, and libblkid compares
+# them as they are
+lc() { printf '%s' "$1" | tr 'A-F' 'a-f'; }
+PARTUUID_LC="$(lc "$PARTUUID")"
 # What the installer would write: the root checked first (pass 1), /home
 # after it (pass 2), and the swap partition
 printf '%s\n' "# written by image/boot-qemu.sh" \
-    "PARTUUID=$PARTUUID / ext4 defaults 0 1" \
-    "PARTUUID=$HOME_PARTUUID /home ext4 defaults 0 2" \
-    "PARTUUID=$SWAP_PARTUUID none swap sw 0 0" |
+    "PARTUUID=$PARTUUID_LC / ext4 defaults 0 1" \
+    "PARTUUID=$(lc "$HOME_PARTUUID") /home ext4 defaults 0 2" \
+    "PARTUUID=$(lc "$SWAP_PARTUUID") none swap sw 0 0" |
     sudo tee "$ROOT/etc/fstab" >/dev/null
 [ -d "$ROOT/home" ] || fail "/home missing (base-files)"
 truncate -s "${SIZE_MB}M" "$WORK/part.img"
@@ -199,11 +223,13 @@ truncate -s "${HOME_MB}M" "$WORK/part.img"
 mkfs.ext4 -q -F -L nonux-home "$WORK/part.img" || fail "mkfs.ext4 for /home failed"
 dd if="$WORK/part.img" of="$IMG" bs=1M seek=$(( 1 + SIZE_MB )) conv=notrunc,sparse status=none
 rm -f "$WORK/part.img"
-truncate -s "${SWAP_MB}M" "$WORK/part.img"
+# written out, not sparse: mkswap warns about holes
+dd if=/dev/zero of="$WORK/part.img" bs=1M count="$SWAP_MB" status=none
 mkswap -L nonux-swap "$WORK/part.img" >/dev/null || fail "mkswap failed"
 dd if="$WORK/part.img" of="$IMG" bs=1M seek=$(( 1 + SIZE_MB + HOME_MB )) conv=notrunc status=none
 rm -f "$WORK/part.img"
-echo "   root ${SIZE_MB} MiB, PARTUUID=$PARTUUID; /home ${HOME_MB} MiB; swap ${SWAP_MB} MiB"
+echo "   root ${SIZE_MB} MiB, PARTUUID=$PARTUUID; /home ${HOME_MB} MiB; swap ${SWAP_MB} MiB;"
+echo "   two ${RAID_MB} MiB partitions for RAID 1"
 
 ACCEL="-accel tcg"
 if [ -w /dev/kvm ]; then ACCEL="-accel kvm -cpu host"; fi
@@ -262,6 +288,7 @@ part_offset() {
     case "$1" in
         1) OFF=1; LEN=$SIZE_MB ;;
         2) OFF=$(( 1 + SIZE_MB )); LEN=$HOME_MB ;;
+        5) OFF=$(( 1 + SIZE_MB + HOME_MB + SWAP_MB + RAID_MB )); LEN=$RAID_MB ;;
         *) fail "no partition $1" ;;
     esac
 }
@@ -272,7 +299,8 @@ part_out() {
 }
 part_in() {
     part_offset "$1"
-    dd if="$WORK/part.img" of="$IMG" bs=1M seek="$OFF" conv=notrunc,sparse status=none ||
+    # not sparse: zeros in the copy must overwrite what the image had
+    dd if="$WORK/part.img" of="$IMG" bs=1M seek="$OFF" conv=notrunc status=none ||
         fail "could not copy partition $1 back into $IMG"
     rm -f "$WORK/part.img"
 }
@@ -328,6 +356,38 @@ login_root() {
     wait_for "NONUX-SHELL-42" 'echo NONUX-SHELL-$((6 * 7))'
 }
 
+# Powers the system off from the shell and waits for QEMU to quit
+power_off() {
+    send poweroff
+    n=0
+    while kill -0 "$QPID" 2>/dev/null; do
+        [ "$n" -lt "$TIMEOUT" ] || { cat "$WORK/out"; fail "QEMU did not quit after poweroff"; }
+        sleep 1; n=$((n + 1))
+    done
+    exec 3>&-
+    wait "$QPID" || :
+    QPID=
+    if grep -q "Kernel panic" "$WORK/out"; then
+        cat "$WORK/out"; fail "kernel panic during the boot or the power off"
+    fi
+}
+
+# The RAID array and the LVM volume on it, as the running system sees them
+STORAGE_CMD="echo S:md=\$(grep -c '^md[0-9]* : active raid1' /proc/mdstat) disks=\$(grep -o '\[[U_]*\]' /proc/mdstat | head -1) lv=\$(test -b /dev/nonux/data && echo yes || echo no) mnt=\$(grep -c ' /mnt ext4 rw' /proc/mounts) data=\$(cat /mnt/witness) mdraid=\$(dinitctl is-started mdraid >/dev/null && echo started || echo no) lvm=\$(dinitctl is-started lvm >/dev/null && echo started || echo no) END\$((1 + 1))"
+
+# Boots, logs in, prints the state of the storage and powers off
+storage_boot() {
+    start_qemu
+    login_root
+    send "$STORAGE_CMD"
+    wait_for "END2"
+    res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*S:\(md=.*END2\).*/\1/p' | tail -1)"
+    echo "   $res"
+    power_off
+    grep -qF "nonux-data: clean," "$WORK/out" ||
+        { cat "$WORK/out"; fail "no sign of fsck checking the LVM volume at boot"; }
+}
+
 # Waits until the boot log has the text $1; with $2, types it into the
 # shell every 5 seconds meanwhile (the first lines can be lost while the
 # console starts up).
@@ -347,8 +407,11 @@ for d in $DISKS; do
     disk "$d"
     echo "== $step. Boot from a $d disk (root $DEV, $ACCEL)"
     step=$((step + 1))
-    # the first boot finds /home damaged and must repair it and go on
+    # the first boot finds /home damaged and must repair it and go on; the
+    # RAID array and its volume are made after it, on the first disk type
     fsck_home="nonux-home: clean,"
+    want_data=nonux-data
+    [ "$first" = 0 ] || want_data=none
     if [ "$first" = 1 ]; then
         damage_home repairable
         fsck_home="nonux-home contains a file system with errors, check forced."
@@ -362,28 +425,18 @@ for d in $DISKS; do
     login_root
     # one line: the shell may read it before all of it has arrived
     # PID 1's program: its comm is "init", the name the kernel ran
-    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
-    send poweroff
-    n=0
-    while kill -0 "$QPID" 2>/dev/null; do
-        [ "$n" -lt "$TIMEOUT" ] || { cat "$WORK/out"; fail "QEMU did not quit after poweroff"; }
-        sleep 1; n=$((n + 1))
-    done
-    exec 3>&-
-    wait "$QPID" || :
-    QPID=
+    power_off
     want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes rw=w run=1 host=nonux"
-    want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 system=started user=root END2"
+    want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 data=$want_data udevd=started"
+    want="$want bypartuuid=$DEV system=started user=root END2"
     [ "$res" = "$want" ] ||
         { cat "$WORK/out"; fail "unexpected answer from the shell: $res (expected: $want)"; }
     # dinit stops the services and runs umount -a -r: the root must have
     # been left clean, with no journal to replay at the next boot
-    if grep -q "Kernel panic" "$WORK/out"; then
-        cat "$WORK/out"; fail "kernel panic during the boot or the power off"
-    fi
     # fsck checked the root (read-only, pass 1) and /home at boot
     grep -qF "nonux-root: clean," "$WORK/out" ||
         { cat "$WORK/out"; fail "no sign of fsck checking the root at boot"; }
@@ -392,7 +445,36 @@ for d in $DISKS; do
     fs_unmounted 1 || { cat "$WORK/out"; fail "the root was not unmounted cleanly: its journal needs recovery"; }
     fs_unmounted 2 || { cat "$WORK/out"; fail "/home was not unmounted cleanly, or still has errors"; }
     echo "   fsck checked the root and /home; powered off; both filesystems clean"
+    if [ "$first" = 0 ]; then
+        grep -qF "nonux-data: clean," "$WORK/out" ||
+            { cat "$WORK/out"; fail "no sign of fsck checking the LVM volume at boot"; }
+    fi
     if [ "$first" = 1 ]; then
+        # RAID 1 on the two empty partitions, found through udev's links,
+        # an LVM volume on it, ext4 on that, in /etc/fstab on /mnt: what an
+        # administrator would do, with Nonux's own tools
+        echo "   RAID 1 and LVM made from the running system"
+        start_qemu
+        login_root
+        send "yes | mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 /dev/disk/by-partlabel/nonux-raid-a /dev/disk/by-partlabel/nonux-raid-b && pvcreate -q -y /dev/md0 && vgcreate -q nonux /dev/md0 && lvcreate -q -y -n data -l 100%FREE nonux && mkfs.ext4 -q -F -L nonux-data /dev/nonux/data && echo '/dev/nonux/data /mnt ext4 defaults 0 2' >> /etc/fstab && mount /mnt && echo nonux-data > /mnt/witness && echo SETUP-\$((2 + 3))"
+        wait_for "SETUP-5"
+        power_off
+        echo "   boot: udev assembles the array and activates the volume, fsck checks it"
+        storage_boot
+        want="md=1 disks=[UU] lv=yes mnt=1 data=nonux-data mdraid=started lvm=started END2"
+        [ "$res" = "$want" ] ||
+            { cat "$WORK/out"; fail "unexpected state of RAID and LVM: $res (expected: $want)"; }
+        # one disk of the array wiped: udev alone does not start an array
+        # with a disk missing, mdraid does, degraded
+        echo "   boot with the second RAID disk wiped: the array must run degraded"
+        part_offset 5
+        dd if=/dev/zero of="$IMG" bs=1M seek="$OFF" count=1 conv=notrunc status=none ||
+            fail "could not wipe the second RAID partition"
+        storage_boot
+        want="md=1 disks=[U_] lv=yes mnt=1 data=nonux-data mdraid=started lvm=started END2"
+        [ "$res" = "$want" ] ||
+            { cat "$WORK/out"; fail "unexpected state of RAID and LVM: $res (expected: $want)"; }
+        fs_unmounted 1 || { cat "$WORK/out"; fail "the root was not unmounted cleanly"; }
         # the check above must be able to fail: once, stop QEMU without a
         # power off while root is logged in, and expect a dirty root
         first=0
@@ -430,7 +512,8 @@ for d in $DISKS; do
 done
 
 echo "== All good: the kernel mounted the root and started dinit by itself, our"
-echo "   services checked the filesystems, mounted /home, turned on swap and"
-echo "   brought the system up to a login prompt, root logged in and the power"
-echo "   off left the filesystems clean, from: $DISKS. The disk image stays in"
+echo "   services checked the filesystems, assembled the RAID array (degraded),"
+echo "   activated LVM, mounted /home and /mnt, turned on swap and brought the"
+echo "   system up to a login prompt, root logged in and the power off left the"
+echo "   filesystems clean, from: $DISKS. The disk image stays in"
 echo "   $IMG; boot it by hand with image/boot-qemu.sh (without --check)."

@@ -16,7 +16,7 @@ if [ $((r & 2)) -ne 0 ]; then
     echo "fsck: the root filesystem was repaired, rebooting"
     exec /bin/reboot --use-passed-cfd -r
 fi
-if [ $((r & 8)) -ne 0 ]; then
-    echo "fsck: some filesystems could not be checked"
+if [ $((r & 24)) -ne 0 ]; then
+    echo "fsck: some filesystems could not be checked (status $r)"
 fi
 exit 0

@@ -1,0 +1,5 @@
+# Waits until udevd has handled those devices, so that the disks and their
+# links (/dev/disk/by-*) are there for fsck and /etc/fstab.
+type = scripted
+command = /bin/udevadm settle
+depends-on: udev-trigger

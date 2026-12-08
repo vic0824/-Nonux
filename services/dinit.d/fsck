@@ -1,9 +1,15 @@
 # The filesystems of /etc/fstab checked, the root while it is still
 # read-only (exception E-2). Errors that fsck cannot correct stop the boot.
 # A check can take long: no time limit, and ^C on the console skips it.
+# It waits for udev (the disks' links), the RAID arrays and the LVM
+# volumes, without needing them: if one fails, the boot stops only when a
+# filesystem of /etc/fstab cannot be mounted (unless it has nofail).
 type = scripted
 command = /lib/nonux-services/fsck
 start-timeout = 0
 depends-on: pseudofs
 depends-on: run
+waits-for: udev-settle
+waits-for: mdraid
+waits-for: lvm
 options: starts-on-console pass-cs-fd start-interruptible skippable

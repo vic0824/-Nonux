@@ -47,8 +47,9 @@ updated together: `tools/tests/test_hier.py` checks this.
   apk) without `/usr` after the build (`docs/phase-2-root.md`).
 - `image/boot-qemu.sh` — builds a disk image from the basic root, the
   `linux-nonux` kernel and `nonux-services`, and boots it in QEMU with no
-  initramfs to a login prompt (`docs/phase-2-boot.md`,
-  `docs/phase-2-services.md`).
+  initramfs to a login prompt, with `/home`, swap, and RAID 1 with LVM
+  (`docs/phase-2-boot.md`, `docs/phase-2-services.md`,
+  `docs/phase-2-packages.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 - `.github/workflows/boot.yml` — builds the packages of the image (kernel
   and LLVM cached) and runs `check-root.sh` and `boot-qemu.sh --check` on

@@ -18,10 +18,12 @@ by itself (D-31).
 ## Boot order
 
 ```
-pseudofs ─┬─ run ── fsck ── root-rw ─┬─ fstab ──────────────────┬─ system ── boot ── getty-tty1
-          │                          │    └─ swap ··············┤                 └─ (getty-ttyS0)
-          │                          └─ tmpfiles ·· hostname ···┤
-          └─ sysctl ············································┘
+pseudofs ─┬─ run ─┬─ udevd ── udev-trigger ── udev-settle ·· mdraid ·· lvm
+          │       │  (fsck waits for udev-settle, mdraid and lvm)
+          │       └────────────────────────── fsck ── root-rw ─┬─ fstab ─────────────────┬─ system ── boot ── getty-tty1
+          │                                                    │    └─ swap ·············┤                 └─ (getty-ttyS0)
+          │                                                    └─ tmpfiles ·· hostname ··┤
+          └─ sysctl ·····································································┘
 ```
 
 A solid line is `depends-on` (the service needs the other one started), a
@@ -35,12 +37,25 @@ away (dinit reports the failure on the console).
 - `pseudofs`: `/proc`, `/sys`, `/dev`, `/dev/pts`, `/dev/shm` and the
   other kernel filesystems, by `/lib/dinit-chimera/mnt prepare`.
 - `run`: `/run` as a tmpfs.
+- `udevd`: udev's daemon (`/lib/udev/udevd`), supervised, with the rules
+  of `/etc/udev/rules.d` (D-35): device links and permissions, and kernel
+  modules for the devices found.
+- `udev-trigger` and `udev-settle`: the devices that were there before
+  `udevd` started are replayed to it (`udevadm trigger --wait-daemon`),
+  and the boot waits until it has handled them (`udevadm settle`).
+- `mdraid`: once udev has settled, the RAID arrays still missing a disk
+  are started degraded (`mdadm --incremental --run --scan`); complete
+  arrays are assembled by udev itself, through mdadm's rules (D-20).
+- `lvm`: the LVM volume groups not yet activated by udev (lvm2's rules)
+  are activated (`vgchange --sysinit --activate ay`), after `mdraid`.
 - `fsck`: the filesystems of `/etc/fstab` checked with `fsck -A -a`, in
   the order of their pass numbers, the root first while it is still
   read-only; a filesystem with pass number 0, or not in `/etc/fstab`, is
   not checked (exception E-2). Errors that `fsck -a` may not repair fail
   the boot, so dinit offers `recovery`; a repaired root reboots the
-  machine. No time limit; ^C on the console skips the check.
+  machine. No time limit; ^C on the console skips the check. It waits for
+  `udev-settle`, `mdraid` and `lvm`, without needing them: a failing udev
+  does not stop the boot, a filesystem it was needed for does.
 - `root-rw`: the root made writable (`mnt root-rw`), after `fsck`, with the
   options of its `/etc/fstab` line if there is one. The kernel mounts the
   root read-only (`ro`).
@@ -63,6 +78,6 @@ clean.
 
 ## Not here yet
 
-Modules from `/etc/modules-load.d`, a device manager (udev), the clock,
+Modules from `/etc/modules-load.d`, the clock,
 the random seed, loopback networking, machine-id. Each is added when a
 later step needs it.

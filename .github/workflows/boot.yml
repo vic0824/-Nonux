@@ -159,7 +159,8 @@ jobs:
               libedit xz bzip2 attr acl libxo libcap openssl3 debianutils \
               sd-tools chimerautils ca-certificates apk-tools \
               dinit dinit-chimera kmod shadow \
-              nyagetty util-linux e2fsprogs nonux-services; do
+              nyagetty util-linux e2fsprogs udev libaio lvm2 mdadm \
+              nonux-services; do
             case "$SKIP_ALPINE:$p" in 1:ca-certificates|1:apk-tools) continue ;; esac
             echo "::group::$p"
             # one retry: dinit's pseudo-cycle test times out now and then

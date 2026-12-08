@@ -40,6 +40,7 @@ repeated here.
 | D-32 | From `dinit-chimera` only the helper programs, in `/lib/dinit-chimera` | taken |
 | D-33 | `nonux-services` packaged from `services/` through a link in cports | taken |
 | D-34 | Graphical desktop without PAM: which one, and how a session starts | open, later |
+| D-35 | udev in the base system; its rules and hwdb sources only in `/etc/udev` | taken |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -198,7 +199,8 @@ or `sysusers`.
 - Other directories with the same scheme, which cbuild currently wants in
   `/usr/lib`, stay outside the decision: `pam.d`, `udev/rules.d`,
   `udev/hwdb.d`, `kernel.d`. To be decided when those packages are ported
-  (`pam.d`: none, Nonux has no PAM, D-30).
+  (`pam.d`: none, Nonux has no PAM, D-30; `udev/rules.d` and `udev/hwdb.d`:
+  in `/etc/udev`, D-35).
 - dinit, `sd-tools` and the `dinit-chimera` helpers must be configured to
   read a single directory.
 - If a package updates a service that the administrator has modified, apk
@@ -725,6 +727,55 @@ and logind back, so D-30 would be reopened.
 need logind or polkit (polkit decides "local user" from logind sessions);
 whether `libseat` and the compositor build in the Nonux layout; how
 user services (PipeWire, notifications) start without turnstile.
+
+### D-35 — udev, with its rules and hardware database only in `/etc/udev` (8 December 2026)
+
+**Status:** taken by Vic on 8 December 2026 (phase 2 step 4), choosing
+"port udev now" with rules only in `/etc/udev/rules.d`. It closes the
+`udev/rules.d` and `udev/hwdb.d` case that D-18 left open.
+
+**Context.** LVM and software RAID (D-20) come in step 4. In Chimera
+`lvm2`, `mdadm` and `e2fsprogs` are built against udev, and a PC also needs
+a device manager to load the modules of the devices it finds (network
+cards, sound, input) and to make the `/dev/disk/by-*` links. udev reads its
+rules from `/etc`, `/run`, `/usr/local/lib` and `/usr/lib`, a cascade of
+defaults with overrides of the kind D-18 removed.
+
+**Options.** (A) Chimera's udev (the standalone build of systemd's udev);
+(B) no device manager in step 4: `devtmpfs` only, `lvm2` and `mdadm`
+without udev and activated by explicit calls at boot, udev postponed to
+phase 4; (C) `mdevd`, a small device manager that `lvm2` and `mdadm` do
+not expect.
+
+**Decision.** Option A.
+1. udev reads its rules, hwdb sources and other drop-in files only from
+   `/etc` and `/run` (rules made at runtime), and its compiled `hwdb.bin`
+   only from `/etc/udev/hwdb.bin`, where `udev-hwdb update` writes it
+   (`patches-nonux` of `main/udev`).
+2. Packages install their rules in `/etc/udev/rules.d` and their hwdb
+   sources in `/etc/udev/hwdb.d`: both join the directories of D-18 in
+   cbuild (`layout.ETC_DIRS`), and cbuild moves them there also when a
+   build system installs them under its prefix, in `/lib/udev`.
+3. udev's helper programs (`ata_id`, `scsi_id`, ...) and the daemon
+   (`/lib/udev/udevd`, a link to `udevadm`) are internal programs of the
+   package, in `/lib/udev` (`docs/hier.md`).
+4. Our own services start `udevd` supervised, replay the devices found
+   before it (`udevadm trigger --wait-daemon`) and wait for them
+   (`udevadm settle`) before the filesystems are checked.
+
+**Rationale.** It is the path Chimera maintains: `lvm2`, `mdadm` and the
+rest keep their udev integration with no patch each, and module loading
+and the disk links work as users expect. The cost is the size of udev
+(systemd's code base) and one patch at each sync.
+
+**Consequences.**
+- As with D-18, a package's rule and the administrator's override share a
+  directory: overriding a rule means editing a file of a package (apk
+  keeps the edit and leaves a `.apk-new`). To be settled in the style guide
+  (phase 5), with the other D-18 directories.
+- `udevadm` still has strings with `/usr` in code that udev does not use
+  (`os-release`, `nologin`, the `/usr` update check of systemd's shared
+  code): left for the path audit of phase 3.
 
 ---
 
