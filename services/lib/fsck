@@ -1,0 +1,22 @@
+#!/bin/sh
+# Checks the filesystems of /etc/fstab before the root is made writable:
+# exception E-2 to "no shell scripts at boot" (D-18b), see EXCEPTIONS.md.
+# fsck's exit status is a bit mask that a service file cannot read: 1 (errors
+# corrected) is a success, 2 (the mounted root was changed) needs a reboot,
+# 4 (errors left) must stop the boot so that dinit offers recovery.
+# The root is checked only if /etc/fstab has a line for it with a pass
+# number other than 0; network filesystems (_netdev) are left alone.
+/bin/fsck -A -C -a -t noopts=_netdev
+r=$?
+if [ $((r & 4)) -ne 0 ]; then
+    echo "fsck: errors left on a filesystem; repair it from the recovery shell"
+    exit 1
+fi
+if [ $((r & 2)) -ne 0 ]; then
+    echo "fsck: the root filesystem was repaired, rebooting"
+    exec /bin/reboot --use-passed-cfd -r
+fi
+if [ $((r & 8)) -ne 0 ]; then
+    echo "fsck: some filesystems could not be checked"
+fi
+exit 0

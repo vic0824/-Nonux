@@ -1,0 +1,5 @@
+# The swap devices of /etc/fstab turned on (dinit turns them off at
+# shutdown, with /bin/swapoff).
+type = scripted
+command = /lib/dinit-chimera/swap start
+depends-on: fstab

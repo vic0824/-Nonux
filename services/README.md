@@ -18,24 +18,36 @@ by itself (D-31).
 ## Boot order
 
 ```
-pseudofs ─┬─ run ── root-rw ── tmpfiles ·· hostname ··┐
-          └─ sysctl ··································┴─ system ── boot ── getty-tty1
-                                                                     └─ (getty-ttyS0)
+pseudofs ─┬─ run ── fsck ── root-rw ─┬─ fstab ──────────────────┬─ system ── boot ── getty-tty1
+          │                          │    └─ swap ··············┤                 └─ (getty-ttyS0)
+          │                          └─ tmpfiles ·· hostname ···┤
+          └─ sysctl ············································┘
 ```
 
 A solid line is `depends-on` (the service needs the other one started), a
 dotted one `waits-for` (it waits for the other one to start or fail).
-`system` needs the mounts and the writable root; it only waits for
-`tmpfiles`, `sysctl` and `hostname`, so that a bad line in `/etc/sysctl.d`
-or `/etc/tmpfiles.d` or a bad host name does not take the login prompt
+`system` needs the mounts, the writable root and the filesystems of
+`/etc/fstab`; it only waits for `swap`, `tmpfiles`, `sysctl` and
+`hostname`, so that a bad swap line, a bad line in `/etc/sysctl.d` or
+`/etc/tmpfiles.d` or a bad host name does not take the login prompt
 away (dinit reports the failure on the console).
 
 - `pseudofs`: `/proc`, `/sys`, `/dev`, `/dev/pts`, `/dev/shm` and the
   other kernel filesystems, by `/lib/dinit-chimera/mnt prepare`.
 - `run`: `/run` as a tmpfs.
-- `root-rw`: the root made writable (`mnt root-rw`), with the options of its
-  `/etc/fstab` line if there is one. The kernel may mount the root read-only
-  (`ro`): a filesystem check will go before this service.
+- `fsck`: the filesystems of `/etc/fstab` checked with `fsck -A -a`, in
+  the order of their pass numbers, the root first while it is still
+  read-only; a filesystem with pass number 0, or not in `/etc/fstab`, is
+  not checked (exception E-2). Errors that `fsck -a` may not repair fail
+  the boot, so dinit offers `recovery`; a repaired root reboots the
+  machine. No time limit; ^C on the console skips the check.
+- `root-rw`: the root made writable (`mnt root-rw`), after `fsck`, with the
+  options of its `/etc/fstab` line if there is one. The kernel mounts the
+  root read-only (`ro`).
+- `fstab`: the other filesystems of `/etc/fstab` mounted with `mount -a`,
+  except network ones (unmounted by dinit's `umount -a -r` at shutdown).
+- `swap`: the swap devices of `/etc/fstab` turned on, by `dinit-chimera`'s
+  `swap` helper (dinit runs `swapoff -a` at shutdown).
 - `tmpfiles`: `sd-tmpfiles --create --remove --boot`.
 - `sysctl`: `/etc/sysctl.d`, including `kernel.poweroff_cmd = /bin/poweroff`.
 - `hostname`: the host name from `/etc/hostname` (exception E-1).
@@ -51,7 +63,6 @@ clean.
 
 ## Not here yet
 
-Filesystem check of the root, other filesystems from `/etc/fstab`, swap,
-modules from `/etc/modules-load.d`, a device manager (udev), the clock,
+Modules from `/etc/modules-load.d`, a device manager (udev), the clock,
 the random seed, loopback networking, machine-id. Each is added when a
 later step needs it.

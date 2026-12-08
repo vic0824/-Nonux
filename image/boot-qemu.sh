@@ -3,8 +3,9 @@
 # phase 2 steps 2 and 3, docs/phase-2-boot.md and docs/phase-2-services.md):
 # the basic root of docs/phase-2-root.md, the linux-nonux kernel and Nonux's
 # boot services (nonux-services, with dinit), installed with apk alone into
-# an empty root, put on a disk image with one plain ext4 partition, and
-# booted with the kernel starting dinit by itself.
+# an empty root, put on a disk image with a plain ext4 root partition, an
+# ext4 partition for /home and a swap partition, all three in /etc/fstab,
+# and booted with the kernel starting dinit by itself.
 #
 # Run it as a normal user, after the builds listed at the top of
 # image/check-root.sh and, in the cports directory, of the packages listed
@@ -18,7 +19,9 @@
 #   "nonux"); `poweroff` (or Ctrl-a x) leaves QEMU.
 #   With --check the script logs in by itself, checks the running system
 #   and powers it off, once for each disk type in $DISKS; after each boot
-#   it checks that the root filesystem was left clean.
+#   it checks that the root and /home filesystems were left clean. On the
+#   first disk type it also checks that fsck repairs /home at boot, and
+#   that the boot stops at the recovery prompt when fsck cannot.
 #
 # Environment:
 #   DISKS          disk types to try: virtio sata ide nvme usb scsi (default
@@ -41,9 +44,10 @@ fail() { echo "ERROR: $*"; exit 1; }
 PATH="$PATH:/sbin:/usr/sbin"
 CHECK=0
 if [ "${1:-}" = --check ]; then CHECK=1; shift; fi
-for t in qemu-system-x86_64 sfdisk mkfs.ext4 dumpe2fs truncate dd sudo chroot; do
+for t in qemu-system-x86_64 sfdisk mkfs.ext4 dumpe2fs tune2fs debugfs mkswap \
+    truncate dd sudo chroot; do
     command -v "$t" >/dev/null ||
-        fail "$t is needed (qemu-system-x86, fdisk, e2fsprogs, coreutils, sudo)"
+        fail "$t is needed (qemu-system-x86, fdisk, e2fsprogs, util-linux, coreutils, sudo)"
 done
 
 CPORTS="$(cd "${1:-$(dirname "$0")/../cports}" && pwd)"
@@ -120,7 +124,8 @@ KVER="${KERNEL##*/vmlinuz-}"
 [ "$(readlink "$ROOT/bin/init")" = dinit ] && [ -x "$ROOT/bin/dinit" ] ||
     fail "/bin/init is not a link to dinit"
 for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
-    lib/dinit-chimera/mnt bin/agetty bin/login bin/umount; do
+    lib/dinit-chimera/mnt lib/dinit-chimera/swap lib/nonux-services/fsck \
+    bin/agetty bin/login bin/umount bin/fsck bin/fsck.ext4 bin/e2fsck; do
     [ -e "$ROOT/$f" ] || fail "/$f missing"
 done
 # no PAM (D-30): no PAM package, files, modules or helpers
@@ -160,15 +165,29 @@ printf 'root:%s\n' "$ROOT_PASSWORD" | sudo chroot "$ROOT" /bin/chpasswd ||
 sudo grep -q '^root:\$6\$' "$ROOT/etc/shadow" ||
     fail "root's password is not hashed with SHA-512 (ENCRYPT_METHOD in /etc/login.defs)"
 
-echo "== 2. Disk image: GPT, one ext4 partition with the root: $IMG"
-# 1 MiB of GPT and alignment before the partition, 33 sectors after it
+echo "== 2. Disk image: GPT with the root, /home and swap: $IMG"
+# 1 MiB of GPT and alignment before the partitions, 33 sectors after them
 SIZE_MB=$(( $(sudo du -sm "$ROOT" | cut -f1) * 2 + 256 ))
+HOME_MB=64
+SWAP_MB=64
 rm -f "$IMG" "$WORK/part.img"
-truncate -s "$(( SIZE_MB + 2 ))M" "$IMG"
-printf 'label: gpt\nstart=2048, size=%s, type=linux, name=nonux-root\n' \
-    "$(( SIZE_MB * 2048 ))" | sfdisk --quiet "$IMG"
+truncate -s "$(( SIZE_MB + HOME_MB + SWAP_MB + 2 ))M" "$IMG"
+printf 'label: gpt\nsize=%s, type=linux, name=nonux-root\nsize=%s, type=linux, name=nonux-home\nsize=%s, type=swap, name=nonux-swap\n' \
+    "$(( SIZE_MB * 2048 ))" "$(( HOME_MB * 2048 ))" "$(( SWAP_MB * 2048 ))" |
+    sfdisk --quiet "$IMG"
 PARTUUID="$(sfdisk --part-uuid "$IMG" 1)"
-[ -n "$PARTUUID" ] || fail "no PARTUUID for the partition"
+HOME_PARTUUID="$(sfdisk --part-uuid "$IMG" 2)"
+SWAP_PARTUUID="$(sfdisk --part-uuid "$IMG" 3)"
+[ -n "$PARTUUID" ] && [ -n "$HOME_PARTUUID" ] && [ -n "$SWAP_PARTUUID" ] ||
+    fail "no PARTUUID for the partitions"
+# What the installer would write: the root checked first (pass 1), /home
+# after it (pass 2), and the swap partition
+printf '%s\n' "# written by image/boot-qemu.sh" \
+    "PARTUUID=$PARTUUID / ext4 defaults 0 1" \
+    "PARTUUID=$HOME_PARTUUID /home ext4 defaults 0 2" \
+    "PARTUUID=$SWAP_PARTUUID none swap sw 0 0" |
+    sudo tee "$ROOT/etc/fstab" >/dev/null
+[ -d "$ROOT/home" ] || fail "/home missing (base-files)"
 truncate -s "${SIZE_MB}M" "$WORK/part.img"
 # -d copies the root with its owners and modes; sudo because it belongs to
 # root and some files are not readable by others
@@ -176,7 +195,15 @@ sudo mkfs.ext4 -q -F -L nonux-root -d "$ROOT" "$WORK/part.img" ||
     fail "mkfs.ext4 -d failed (e2fsprogs 1.43 or newer is needed)"
 dd if="$WORK/part.img" of="$IMG" bs=1M seek=1 conv=notrunc,sparse status=none
 rm -f "$WORK/part.img"
-echo "   ${SIZE_MB} MiB, PARTUUID=$PARTUUID"
+truncate -s "${HOME_MB}M" "$WORK/part.img"
+mkfs.ext4 -q -F -L nonux-home "$WORK/part.img" || fail "mkfs.ext4 for /home failed"
+dd if="$WORK/part.img" of="$IMG" bs=1M seek=$(( 1 + SIZE_MB )) conv=notrunc,sparse status=none
+rm -f "$WORK/part.img"
+truncate -s "${SWAP_MB}M" "$WORK/part.img"
+mkswap -L nonux-swap "$WORK/part.img" >/dev/null || fail "mkswap failed"
+dd if="$WORK/part.img" of="$IMG" bs=1M seek=$(( 1 + SIZE_MB + HOME_MB )) conv=notrunc status=none
+rm -f "$WORK/part.img"
+echo "   root ${SIZE_MB} MiB, PARTUUID=$PARTUUID; /home ${HOME_MB} MiB; swap ${SWAP_MB} MiB"
 
 ACCEL="-accel tcg"
 if [ -w /dev/kvm ]; then ACCEL="-accel kvm -cpu host"; fi
@@ -228,20 +255,54 @@ send() {
     printf '%s\n' "$1" >&3
 }
 
-# Whether the root filesystem of the image was unmounted: with a journal,
-# ext4 says "clean" even while mounted; needs_recovery is the real sign
-root_unmounted() {
-    # a copy of the partition: dumpe2fs's "image?offset=" syntax worked
-    # with e2fsprogs 1.47.0 but not on GitHub's runners
-    dd if="$IMG" of="$WORK/part.img" bs=1M skip=1 conv=sparse status=none ||
-        fail "could not copy the root partition out of $IMG"
+# Copies partition $1 of the image (1 root, 2 /home) to $WORK/part.img
+# and back: dumpe2fs's "image?offset=" syntax worked with e2fsprogs 1.47.0
+# but not on GitHub's runners
+part_offset() {
+    case "$1" in
+        1) OFF=1; LEN=$SIZE_MB ;;
+        2) OFF=$(( 1 + SIZE_MB )); LEN=$HOME_MB ;;
+        *) fail "no partition $1" ;;
+    esac
+}
+part_out() {
+    part_offset "$1"
+    dd if="$IMG" of="$WORK/part.img" bs=1M skip="$OFF" count="$LEN" conv=sparse status=none ||
+        fail "could not copy partition $1 out of $IMG"
+}
+part_in() {
+    part_offset "$1"
+    dd if="$WORK/part.img" of="$IMG" bs=1M seek="$OFF" conv=notrunc,sparse status=none ||
+        fail "could not copy partition $1 back into $IMG"
+    rm -f "$WORK/part.img"
+}
+
+# Whether filesystem $1 (1 root, 2 /home) of the image was unmounted
+# cleanly and has no errors recorded: with a journal, ext4 says "clean"
+# even while mounted; needs_recovery is the real sign
+fs_unmounted() {
+    part_out "$1"
     fs="$(dumpe2fs -h "$WORK/part.img" 2>"$WORK/dumpe2fs.err")" || {
         cat "$WORK/dumpe2fs.err" >&2
-        fail "dumpe2fs could not read the root partition of $IMG"
+        fail "dumpe2fs could not read partition $1 of $IMG"
     }
     rm -f "$WORK/part.img"
     printf '%s\n' "$fs" | grep -q '^Filesystem state: *clean$' || return 1
     ! printf '%s\n' "$fs" | grep '^Filesystem features:' | grep -qw needs_recovery
+}
+
+# Damages the /home filesystem of the image so that the next fsck at boot
+# finds it: "repairable", a wrong free inode count that fsck -a corrects
+# (exit status 1); "fatal", a root directory that is not a directory, which
+# fsck -a must not touch (exit status 4). The error flag forces the check.
+damage_home() {
+    part_out 2
+    case "$1" in
+        repairable) debugfs -w -R "ssv free_inodes_count 5" "$WORK/part.img" ;;
+        fatal) debugfs -w -R "clri <2>" "$WORK/part.img" ;;
+    esac >/dev/null 2>&1 || fail "debugfs could not damage /home"
+    tune2fs -E force_fsck "$WORK/part.img" >/dev/null || fail "tune2fs -E force_fsck failed"
+    part_in 2
 }
 
 # Starts QEMU in the background on the disk of disk(), its console in
@@ -286,6 +347,13 @@ for d in $DISKS; do
     disk "$d"
     echo "== $step. Boot from a $d disk (root $DEV, $ACCEL)"
     step=$((step + 1))
+    # the first boot finds /home damaged and must repair it and go on
+    fsck_home="nonux-home: clean,"
+    if [ "$first" = 1 ]; then
+        damage_home repairable
+        fsck_home="nonux-home contains a file system with errors, check forced."
+        echo "   /home damaged: fsck must repair it"
+    fi
     start_qemu
     # The console echoes what is typed, so the texts waited for are
     # computed by the shell (42, END2): the echo of the command has
@@ -294,7 +362,7 @@ for d in $DISKS; do
     login_root
     # one line: the shell may read it before all of it has arrived
     # PID 1's program: its comm is "init", the name the kernel ran
-    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
@@ -308,7 +376,7 @@ for d in $DISKS; do
     wait "$QPID" || :
     QPID=
     want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes rw=w run=1 host=nonux"
-    want="$want poweroff=/bin/poweroff wtmp=yes system=started user=root END2"
+    want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 system=started user=root END2"
     [ "$res" = "$want" ] ||
         { cat "$WORK/out"; fail "unexpected answer from the shell: $res (expected: $want)"; }
     # dinit stops the services and runs umount -a -r: the root must have
@@ -316,8 +384,14 @@ for d in $DISKS; do
     if grep -q "Kernel panic" "$WORK/out"; then
         cat "$WORK/out"; fail "kernel panic during the boot or the power off"
     fi
-    root_unmounted || { cat "$WORK/out"; fail "the root was not unmounted cleanly: its journal needs recovery"; }
-    echo "   powered off; root filesystem clean"
+    # fsck checked the root (read-only, pass 1) and /home at boot
+    grep -qF "nonux-root: clean," "$WORK/out" ||
+        { cat "$WORK/out"; fail "no sign of fsck checking the root at boot"; }
+    grep -qF "$fsck_home" "$WORK/out" ||
+        { cat "$WORK/out"; fail "no sign of fsck checking /home at boot ($fsck_home)"; }
+    fs_unmounted 1 || { cat "$WORK/out"; fail "the root was not unmounted cleanly: its journal needs recovery"; }
+    fs_unmounted 2 || { cat "$WORK/out"; fail "/home was not unmounted cleanly, or still has errors"; }
+    echo "   fsck checked the root and /home; powered off; both filesystems clean"
     if [ "$first" = 1 ]; then
         # the check above must be able to fail: once, stop QEMU without a
         # power off while root is logged in, and expect a dirty root
@@ -328,14 +402,35 @@ for d in $DISKS; do
         kill "$QPID" 2>/dev/null || :; wait "$QPID" || :
         exec 3>&-
         QPID=
-        if root_unmounted; then
+        if fs_unmounted 1; then
             fail "the root looks unmounted after QEMU was killed: the clean check proves nothing"
         fi
         echo "   the root needs recovery, as it should (replayed at the next boot)"
+        # errors that fsck -a must not repair stop the boot at the
+        # recovery prompt (sulogin), before the root is made writable
+        echo "   control: /home damaged beyond what fsck -a may repair"
+        damage_home fatal
+        start_qemu
+        wait_for "UNEXPECTED INCONSISTENCY"
+        # dinit asks what to do when the boot fails: (e) for recovery
+        wait_for "boot failure?"
+        send e
+        wait_for "root password for maintenance"
+        kill "$QPID" 2>/dev/null || :; wait "$QPID" || :
+        exec 3>&-
+        QPID=
+        if grep -q "login:" "$WORK/out"; then
+            cat "$WORK/out"; fail "the boot went on to a login prompt despite fsck's errors"
+        fi
+        echo "   the boot stopped at the recovery prompt, as it should"
+        truncate -s "${HOME_MB}M" "$WORK/part.img"
+        mkfs.ext4 -q -F -L nonux-home "$WORK/part.img" || fail "mkfs.ext4 for /home failed"
+        part_in 2
     fi
 done
 
 echo "== All good: the kernel mounted the root and started dinit by itself, our"
-echo "   services brought the system up to a login prompt, root logged in and the"
-echo "   power off left the root clean, from: $DISKS. The disk image stays in"
+echo "   services checked the filesystems, mounted /home, turned on swap and"
+echo "   brought the system up to a login prompt, root logged in and the power"
+echo "   off left the filesystems clean, from: $DISKS. The disk image stays in"
 echo "   $IMG; boot it by hand with image/boot-qemu.sh (without --check)."

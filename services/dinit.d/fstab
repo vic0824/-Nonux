@@ -1,0 +1,4 @@
+# The other filesystems of /etc/fstab mounted, except network ones.
+type = scripted
+command = /bin/mount -a -t nosysfs,nonfs,nonfs4,nosmbfs,nocifs -O no_netdev
+depends-on: root-rw
