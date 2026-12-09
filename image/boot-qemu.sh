@@ -135,6 +135,9 @@ for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     etc/udev/hwdb.bin bin/mdadm etc/udev/rules.d/64-md-raid-assembly.rules \
     bin/lvm etc/udev/rules.d/69-dm-lvm.rules etc/udev/rules.d/10-dm.rules; do
     [ -e "$ROOT/$f" ] || fail "/$f missing"
+    # an absolute link would be followed on this machine, not in the root
+    t=$(readlink "$ROOT/$f" || :)
+    case $t in /*) [ -e "$ROOT$t" ] || fail "/$f points to $t, missing in the root" ;; esac
 done
 # udev's rules and hwdb sources are package defaults in /etc/udev (D-35)
 for f in lib/udev/rules.d lib/udev/hwdb.d; do
@@ -502,15 +505,18 @@ for d in $DISKS; do
         wait_for "UNEXPECTED INCONSISTENCY"
         # dinit asks what to do when the boot fails: (e) for recovery. It
         # reads one key, as a person presses it: a newline after it would
-        # reach sulogin as an empty answer and end it
+        # reach sulogin as an empty answer and end it. dinit flushes the
+        # input after "boot failure?" and before "Choose:", so the key is
+        # sent only once "Choose:" is out
         wait_for "boot failure?"
+        wait_for "Choose: (r)eboot"
         kill -0 "$QPID" 2>/dev/null || { cat "$WORK/out"; fail "QEMU stopped before the recovery key"; }
         printf e >&3
         # util-linux sulogin: "(or give root password for system maintenance)"
         wait_for "give root password for system maintenance"
         # sulogin must stay up, waiting for the password
         sleep 5
-        if grep -q "STOPPD\] recovery" "$WORK/out"; then
+        if grep -qF "[STOPPD] recovery" "$WORK/out"; then
             cat "$WORK/out"; fail "sulogin did not wait for the root password"
         fi
         kill "$QPID" 2>/dev/null || :; wait "$QPID" || :
