@@ -54,8 +54,9 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `.github/workflows/boot.yml` — builds the packages of the image (kernel
   and LLVM cached) and runs `check-root.sh` and `boot-qemu.sh --check` on
   GitHub; `.github/ci/setup-cbuild.sh` prepares the runner and
-  `.github/ci/fetch-alpine-sources.sh` fetches the sources that Alpine's
-  GitLab refuses to give cbuild.
+  `.github/ci/fetch-alpine-sources.sh` and `fetch-pagure-sources.sh`
+  fetch the sources that Alpine's GitLab and pagure.io refuse to give
+  cbuild.
 
 The directories foreseen by the plan and not yet created
 (`tools/path-audit/`, `tools/shebang-fix/`, `etc-template/`) are added when

@@ -134,6 +134,13 @@ To be filled in.
 
 ## Open points
 
+- libaio's source: since 9 December 2026 pagure.io answers the archive
+  link in the template (Chimera's too) with HTTP 404. On GitHub,
+  `.github/ci/fetch-pagure-sources.sh` rebuilds the tarball from a git
+  clone of the tag and checks the template's sha256. If pagure stays
+  broken, the source should move to another host in agreement with
+  Chimera.
+
 - `udevadm` still has `/usr` strings in systemd code that udev does not
   run (`os-release`, `nologin`, the `/usr` update check); lvm2's rules keep
   a `systemd-run` line behind a test for `/run/systemd/system`; mdadm's

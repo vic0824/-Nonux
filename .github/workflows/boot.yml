@@ -128,6 +128,23 @@ jobs:
             cports/sources/apk-tools-*
           key: alpine-sources-${{ hashFiles('cports/main/ca-certificates/template.py', 'cports/main/apk-tools/template.py') }}
 
+      # pagure.io answers libaio's archive link with HTTP 404: the tarball
+      # is rebuilt from a git clone of its tag and kept in the cache
+      - uses: actions/cache/restore@v4
+        id: pagure-sources
+        with:
+          path: cports/sources/libaio-*
+          key: pagure-sources-${{ hashFiles('cports/main/libaio/template.py') }}
+
+      - name: Fetch the sources hosted on pagure.io
+        run: .github/ci/fetch-pagure-sources.sh
+
+      - uses: actions/cache/save@v4
+        if: steps.pagure-sources.outputs.cache-hit != 'true'
+        with:
+          path: cports/sources/libaio-*
+          key: ${{ steps.pagure-sources.outputs.cache-primary-key }}
+
       # If GitLab refuses every try, the run goes on without apk-tools and
       # ca-certificates (WITHOUT_APK=1 in the checks), with a warning
       - name: Fetch the sources hosted on Alpine's GitLab
