@@ -29,8 +29,9 @@ Networking, SSH, logs and cron stay in phase 4 (D-18b).
 The services are in [`services/`](../services/README.md):
 
 1. `pseudofs`, `run`: as in step 3.
-2. `udevd` (supervised), `udev-trigger` (`udevadm trigger --action=add
-   --wait-daemon`), `udev-settle` (`udevadm settle`).
+2. `udevd` (`udevd --daemon`, which returns once its control socket
+   listens), `udev-trigger` (`udevadm trigger --action=add --wait-daemon`),
+   `udev-settle` (`udevadm settle`).
 3. `mdraid`: `mdadm --incremental --run --scan`, which starts the arrays
    that udev could not complete (a disk missing) degraded. Complete arrays
    are assembled by udev itself, through mdadm's rules.
@@ -38,8 +39,8 @@ The services are in [`services/`](../services/README.md):
    did not activate (lvm2's rules activate a group when its last physical
    volume appears).
 5. `fsck`: `fsck -A -C -a`, the root first, read-only (exception E-2:
-   fsck's exit status is a bit mask). Errors left fail the boot (dinit
-   offers recovery); a repaired root reboots. It waits for 2 to 4 without
+   fsck's exit status is a bit mask). A repaired root reboots first; then
+   errors left fail the boot (dinit offers recovery). It waits for 2 to 4 without
    needing them.
 6. `root-rw`, then `fstab` (`mount -a`, not network filesystems) and
    `swap` (`dinit-chimera`'s helper).
@@ -75,8 +76,9 @@ three in `/etc/fstab`. Besides the step 3 checks it expects, at each boot:
 `/home` mounted, swap on, `udevd` running, the `/dev/disk/by-partuuid` link
 of the root, and fsck's line for each filesystem. On the first disk type:
 
-1. `/home` damaged in a way `fsck -a` repairs: the boot goes on and `/home`
-   is left clean.
+1. `/home` damaged in a way `fsck -a` repairs (exit status 1, which the
+   fsck script reports as "errors corrected"): the boot goes on and
+   `/home` is left clean.
 2. From the running system, with Nonux's tools: a RAID 1 array on the two
    partitions (found through udev's `/dev/disk/by-partlabel` links), an
    LVM volume on it, ext4, a line in `/etc/fstab` for `/mnt`.
@@ -91,6 +93,41 @@ of the root, and fsck's line for each filesystem. On the first disk type:
 
 The later disk types also expect the volume on `/mnt`.
 
+## Adversarial review (D-26)
+
+A separate agent tried to break the change on 9 December 2026, reading the
+code and running the scripts and packages it could without a boot. No
+blockers. Fixed:
+
+- `udev-trigger` could run before `udevd` listened (`--wait-daemon` makes
+  one connection attempt): `udevd` now starts with `--daemon`, as in
+  Chimera's early boot, which forks only once the socket listens. The cost
+  is that `udevd` is not supervised.
+- With the root repaired and errors left elsewhere (status 6) the script
+  went to recovery on a stale root: it now reboots first.
+- The repairable damage could not tell status 1 from 0: the script prints
+  "fsck: errors corrected", which the check expects; `tune2fs` (which
+  replays a pending journal) now runs before `debugfs` damages `/home`.
+- `CONFIG_MD` is only a menu switch and was checked for nothing; md stays a
+  module (`md_mod`, loaded by mdadm). Arrays started by `mdadm -I` are
+  `auto-read-only` until written: the check accepts that state.
+- cbuild moved udev rules from `/lib` after `post_install`, so a template
+  removing a rule by its `/usr` path there failed: the move now runs
+  between `install` and `post_install`.
+- `mdraid` and `lvm` now need `pseudofs` and `run`; `udev-settle` has a
+  time limit above `udevadm settle`'s own 120 seconds; `nonux-services`
+  went to pkgrel 1.
+
+Tried without finding a problem: the fsck script for every status under
+sh, dash and bash; `pass-cs-fd` with `reboot --use-passed-cfd` before the
+control socket exists; dinit's failure prompt; the exit status of `mdadm
+--incremental --run --scan` and `vgchange` with nothing to do; the data
+offset of the RAID partitions (wiping 1 MiB leaves no stray LVM label);
+partition offsets, `dd` and the regular expressions of the check; the
+shorter `CONF_PATHS` of udev; the lvm2 configure arguments and
+dependencies; the cbuild edge cases (symlinks, nested directories,
+conflicts).
+
 ## Results
 
 To be filled in.
@@ -101,5 +138,15 @@ To be filled in.
   run (`os-release`, `nologin`, the `/usr` update check); lvm2's rules keep
   a `systemd-run` line behind a test for `/run/systemd/system`; mdadm's
   rules set `SYSTEMD_WANTS`. Left for the path audit of phase 3.
+- RAID arrays come back as `md127` (`/dev/md/nonux:0`), not as the `md0`
+  they were created as: at udev time the host name is not set yet (the
+  `hostname` service runs after `root-rw`), so mdadm sees them as foreign.
+  Harmless for LVM and for `/etc/fstab` lines by UUID or LV path.
+- `lvextend -r` (resize the filesystem too) needs `lvm2-scripts`, which
+  is not installed by default (bash). Its scripts still name `/sbin/mdadm`,
+  `/usr/bin/mountpoint` and a `PATH` with `/usr` (`blkdeactivate`,
+  `fsadm`, `lvresize_fs_helper`, ...): to fix when they are used.
+- `udev-hwdb update --usr` would write `/lib/udev/hwdb.bin`, which the
+  patched udev does not read; the trigger uses plain `update`.
 - `mdadm --monitor` (the `mdadm` service) is not enabled: it needs a mail
   address or a program to run, and logs to syslog, which comes in phase 4.

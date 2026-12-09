@@ -167,12 +167,12 @@ def test_hostname_script(tmp_path, shell, content, expected):
     "status,code,out",
     [
         (0, 0, ""),
-        (1, 0, ""),  # errors corrected
+        (1, 0, "errors corrected"),
         (2, "reboot", "rebooting"),  # the mounted root was changed
         (3, "reboot", "rebooting"),
         (4, 1, "errors left"),  # errors left: the boot must fail
         (5, 1, "errors left"),
-        (6, 1, "errors left"),  # errors left win over the reboot
+        (6, "reboot", "rebooting"),  # a changed root reboots first
         (8, 0, "could not be checked"),  # operational error
         (12, 1, "errors left"),
         (16, 0, "could not be checked"),  # usage error

@@ -4,4 +4,6 @@
 # does not stop the boot.
 type = scripted
 command = /bin/mdadm --incremental --run --scan
+depends-on: pseudofs
+depends-on: run
 waits-for: udev-settle

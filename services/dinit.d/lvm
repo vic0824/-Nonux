@@ -3,5 +3,7 @@
 # example a group on a RAID array started degraded by mdraid.
 type = scripted
 command = /bin/vgchange --sysinit --activate ay
+depends-on: pseudofs
+depends-on: run
 waits-for: udev-settle
 waits-for: mdraid

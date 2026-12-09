@@ -1,5 +1,7 @@
 # Waits until udevd has handled those devices, so that the disks and their
-# links (/dev/disk/by-*) are there for fsck and /etc/fstab.
+# links (/dev/disk/by-*) are there for fsck and /etc/fstab. udevadm settle
+# gives up after 120 seconds; dinit's own limit is set above that.
 type = scripted
 command = /bin/udevadm settle
+start-timeout = 150
 depends-on: udev-trigger

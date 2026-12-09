@@ -156,7 +156,7 @@ done
 echo "   kernel $KVER; $(ls "$ROOT" | tr '\n' ' ')"
 # the kernel must have no module in the way of the root (D-22)
 for o in BLK_DEV_INITRD EXT4_FS VIRTIO_BLK SATA_AHCI BLK_DEV_NVME USB_STORAGE \
-    USB_XHCI_PCI SCSI_VIRTIO BLK_DEV_SD BLK_DEV_DM MD; do
+    USB_XHCI_PCI SCSI_VIRTIO BLK_DEV_SD BLK_DEV_DM; do
     grep -qx "CONFIG_$o=y" "$ROOT/boot/config-$KVER" ||
         fail "CONFIG_$o is not built in (/boot/config-$KVER)"
 done
@@ -325,11 +325,13 @@ fs_unmounted() {
 # fsck -a must not touch (exit status 4). The error flag forces the check.
 damage_home() {
     part_out 2
+    # the error flag first: tune2fs replays a journal left by a killed
+    # boot, which could otherwise undo the damage
+    tune2fs -E force_fsck "$WORK/part.img" >/dev/null || fail "tune2fs -E force_fsck failed"
     case "$1" in
         repairable) debugfs -w -R "ssv free_inodes_count 5" "$WORK/part.img" ;;
         fatal) debugfs -w -R "clri <2>" "$WORK/part.img" ;;
     esac >/dev/null 2>&1 || fail "debugfs could not damage /home"
-    tune2fs -E force_fsck "$WORK/part.img" >/dev/null || fail "tune2fs -E force_fsck failed"
     part_in 2
 }
 
@@ -373,7 +375,7 @@ power_off() {
 }
 
 # The RAID array and the LVM volume on it, as the running system sees them
-STORAGE_CMD="echo S:md=\$(grep -c '^md[0-9]* : active raid1' /proc/mdstat) disks=\$(grep -o '\[[U_]*\]' /proc/mdstat | head -1) lv=\$(test -b /dev/nonux/data && echo yes || echo no) mnt=\$(grep -c ' /mnt ext4 rw' /proc/mounts) data=\$(cat /mnt/witness) mdraid=\$(dinitctl is-started mdraid >/dev/null && echo started || echo no) lvm=\$(dinitctl is-started lvm >/dev/null && echo started || echo no) END\$((1 + 1))"
+STORAGE_CMD="echo S:md=\$(grep -Ec '^md[0-9]* : active (\\(auto-read-only\\) )?raid1' /proc/mdstat) disks=\$(grep -o '\[[U_]*\]' /proc/mdstat | head -1) lv=\$(test -b /dev/nonux/data && echo yes || echo no) mnt=\$(grep -c ' /mnt ext4 rw' /proc/mounts) data=\$(cat /mnt/witness) mdraid=\$(dinitctl is-started mdraid >/dev/null && echo started || echo no) lvm=\$(dinitctl is-started lvm >/dev/null && echo started || echo no) END\$((1 + 1))"
 
 # Boots, logs in, prints the state of the storage and powers off
 storage_boot() {
@@ -414,7 +416,8 @@ for d in $DISKS; do
     [ "$first" = 0 ] || want_data=none
     if [ "$first" = 1 ]; then
         damage_home repairable
-        fsck_home="nonux-home contains a file system with errors, check forced."
+        # the line of services/lib/fsck for exit status 1
+        fsck_home="fsck: errors corrected"
         echo "   /home damaged: fsck must repair it"
     fi
     start_qemu

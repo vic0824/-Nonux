@@ -37,9 +37,10 @@ away (dinit reports the failure on the console).
 - `pseudofs`: `/proc`, `/sys`, `/dev`, `/dev/pts`, `/dev/shm` and the
   other kernel filesystems, by `/lib/dinit-chimera/mnt prepare`.
 - `run`: `/run` as a tmpfs.
-- `udevd`: udev's daemon (`/lib/udev/udevd`), supervised, with the rules
-  of `/etc/udev/rules.d` (D-35): device links and permissions, and kernel
-  modules for the devices found.
+- `udevd`: udev's daemon (`/lib/udev/udevd --daemon`), with the rules of
+  `/etc/udev/rules.d` (D-35): device links and permissions, and kernel
+  modules for the devices found. `--daemon` returns only once its control
+  socket listens, so nothing talks to it too early; it is not supervised.
 - `udev-trigger` and `udev-settle`: the devices that were there before
   `udevd` started are replayed to it (`udevadm trigger --wait-daemon`),
   and the boot waits until it has handled them (`udevadm settle`).
@@ -53,7 +54,7 @@ away (dinit reports the failure on the console).
   read-only; a filesystem with pass number 0, or not in `/etc/fstab`, is
   not checked (exception E-2). Errors that `fsck -a` may not repair fail
   the boot, so dinit offers `recovery`; a repaired root reboots the
-  machine. No time limit; ^C on the console skips the check. It waits for
+  machine first. No time limit; ^C on the console skips the check. It waits for
   `udev-settle`, `mdraid` and `lvm`, without needing them: a failing udev
   does not stop the boot, a filesystem it was needed for does.
 - `root-rw`: the root made writable (`mnt root-rw`), after `fsck`, with the
