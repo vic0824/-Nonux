@@ -130,6 +130,7 @@ KVER="${KERNEL##*/vmlinuz-}"
 for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     lib/dinit-chimera/mnt lib/dinit-chimera/swap lib/nonux-services/fsck \
     bin/agetty bin/login bin/umount bin/fsck bin/fsck.ext4 bin/e2fsck \
+    bin/modprobe \
     lib/udev/udevd bin/udevadm etc/udev/rules.d/60-persistent-storage.rules \
     etc/udev/hwdb.bin bin/mdadm etc/udev/rules.d/64-md-raid-assembly.rules \
     bin/lvm etc/udev/rules.d/69-dm-lvm.rules etc/udev/rules.d/10-dm.rules; do
@@ -223,8 +224,10 @@ truncate -s "${HOME_MB}M" "$WORK/part.img"
 mkfs.ext4 -q -F -L nonux-home "$WORK/part.img" || fail "mkfs.ext4 for /home failed"
 dd if="$WORK/part.img" of="$IMG" bs=1M seek=$(( 1 + SIZE_MB )) conv=notrunc,sparse status=none
 rm -f "$WORK/part.img"
-# written out, not sparse: mkswap warns about holes
+# written out, not sparse, and private: mkswap warns about holes and
+# about a mode readable by others
 dd if=/dev/zero of="$WORK/part.img" bs=1M count="$SWAP_MB" status=none
+chmod 600 "$WORK/part.img"
 mkswap -L nonux-swap "$WORK/part.img" >/dev/null || fail "mkswap failed"
 dd if="$WORK/part.img" of="$IMG" bs=1M seek=$(( 1 + SIZE_MB + HOME_MB )) conv=notrunc status=none
 rm -f "$WORK/part.img"
