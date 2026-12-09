@@ -500,10 +500,19 @@ for d in $DISKS; do
         damage_home fatal
         start_qemu
         wait_for "UNEXPECTED INCONSISTENCY"
-        # dinit asks what to do when the boot fails: (e) for recovery
+        # dinit asks what to do when the boot fails: (e) for recovery. It
+        # reads one key, as a person presses it: a newline after it would
+        # reach sulogin as an empty answer and end it
         wait_for "boot failure?"
-        send e
-        wait_for "root password for maintenance"
+        kill -0 "$QPID" 2>/dev/null || { cat "$WORK/out"; fail "QEMU stopped before the recovery key"; }
+        printf e >&3
+        # util-linux sulogin: "(or give root password for system maintenance)"
+        wait_for "give root password for system maintenance"
+        # sulogin must stay up, waiting for the password
+        sleep 5
+        if grep -q "STOPPD\] recovery" "$WORK/out"; then
+            cat "$WORK/out"; fail "sulogin did not wait for the root password"
+        fi
         kill "$QPID" 2>/dev/null || :; wait "$QPID" || :
         exec 3>&-
         QPID=
