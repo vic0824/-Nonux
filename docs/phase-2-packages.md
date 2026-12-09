@@ -134,12 +134,11 @@ To be filled in.
 
 ## Open points
 
-- libaio's source: since 9 December 2026 pagure.io answers the archive
-  link in the template (Chimera's too) with HTTP 404. On GitHub,
-  `.github/ci/fetch-pagure-sources.sh` rebuilds the tarball from a git
-  clone of the tag and checks the template's sha256. If pagure stays
-  broken, the source should move to another host in agreement with
-  Chimera.
+- libaio's source: pagure.io answers the archive link in the template
+  (Chimera's too) with HTTP 404 since 9 December 2026, and its old archive
+  bytes cannot be rebuilt. The template now fetches Debian's orig
+  tarball, which is exactly `git archive` of the upstream tag (checked on
+  GitHub). To tell Chimera when we sync.
 
 - `udevadm` still has `/usr` strings in systemd code that udev does not
   run (`os-release`, `nologin`, the `/usr` update check); lvm2's rules keep
