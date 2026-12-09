@@ -130,7 +130,33 @@ conflicts).
 
 ## Results
 
-To be filled in.
+Boot workflow on GitHub, 9 December 2026 (run 48227180731, commit
+5d69e08): `boot-qemu.sh --check` all good from virtio, SATA, IDE, NVMe,
+USB and SCSI disks. On the first disk fsck repaired a damaged `/home`;
+RAID 1 with LVM, made from the running system, was assembled by udev and
+mounted on `/mnt` (`[UU]`), and again with one disk wiped (`[U_]`,
+degraded); after QEMU was stopped mid-run the next boot replayed the
+journals; with `/home` damaged beyond `fsck -a` the boot stopped at
+sulogin's prompt. Alpine's GitLab refused the runner in this run, so
+`check-root.sh` and the image ran without apk-tools and ca-certificates
+(`WITHOUT_APK=1`).
+
+The first runs on GitHub found four problems, all fixed:
+
+- dinit-chimera's post_install still looked for its helpers in
+  `lib/dinit.d`, which cbuild now moves to `etc/dinit.d` before
+  post_install;
+- pagure.io answers libaio's archive link with HTTP 404 and its old
+  bytes cannot be rebuilt: the template now names Debian's orig
+  tarball, which is `git archive` of the upstream tag;
+- kmod was not in the image (no `/bin/modprobe`), so mdadm could not
+  load `md_mod`: nonux-services now depends on kmod, and the check
+  requires `/bin/modprobe`;
+- the recovery control sent a newline after dinit's `e` key, which
+  reached sulogin as an empty answer: the check now presses `e` alone
+  and fails if sulogin does not wait for the password.
+
+Still to run: the same check on Vic's laptop, with apk-tools.
 
 ## Open points
 
