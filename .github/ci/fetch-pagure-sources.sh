@@ -32,7 +32,9 @@ fetch() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
     fi
     echo "cloning https://pagure.io/$repo.git at $tag"
     tmp=$(mktemp -d)
-    if git clone --bare --depth 1 --branch "$tag" \
+    # pagure serves git over the dumb http transport, which cannot do a
+    # shallow clone: the whole (small) history is fetched
+    if git clone --bare --branch "$tag" \
         "https://pagure.io/$repo.git" "$tmp/repo"; then
         for prefix in "$repo-$tag" "$tag"; do
             git -C "$tmp/repo" archive --format=tar --prefix="$prefix/" "$tag" |
@@ -49,8 +51,9 @@ fetch() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
     # its path in the lookaside cache
     fed=https://src.fedoraproject.org
     echo "looking in Fedora's lookaside cache for $pkg $ver"
-    line=$(curl -fsSL --retry 3 "$fed/rpms/$pkg/raw/rawhide/f/sources" |
-        grep "^SHA512 ($pkg-$ver\.tar\.gz)" || :)
+    list=$(curl -fsSL --retry 3 "$fed/rpms/$pkg/raw/rawhide/f/sources" || :)
+    echo "Fedora's sources file: $list"
+    line=$(printf '%s\n' "$list" | grep "^SHA512 ($pkg-$ver\.tar\.gz)" || :)
     if [ -n "$line" ]; then
         name="$pkg-$ver.tar.gz"
         sum=${line##* = }
