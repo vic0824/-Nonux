@@ -7,6 +7,8 @@ type = internal
 depends-on: pseudofs
 depends-on: run
 depends-on: root-rw
+depends-on: fstab
+waits-for: swap
 waits-for: tmpfiles
 waits-for: sysctl
 waits-for: hostname

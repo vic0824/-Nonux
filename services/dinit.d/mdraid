@@ -1,0 +1,9 @@
+# Software RAID (D-20): udev assembles each array as its disks appear
+# (mdadm --incremental, from mdadm's rules); once udev has settled, the
+# arrays still missing a disk are started degraded, so that a failed disk
+# does not stop the boot.
+type = scripted
+command = /bin/mdadm --incremental --run --scan
+depends-on: pseudofs
+depends-on: run
+waits-for: udev-settle

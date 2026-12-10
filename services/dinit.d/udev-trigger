@@ -1,0 +1,5 @@
+# The devices the kernel found before udevd started, replayed to udevd so
+# that its rules run for them too.
+type = scripted
+command = /bin/udevadm trigger --action=add --wait-daemon
+depends-on: udevd

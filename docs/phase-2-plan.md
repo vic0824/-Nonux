@@ -52,11 +52,11 @@ Work and results: [`phase-2-services.md`](phase-2-services.md).
 **Done when:** the image boots under dinit with our services to a login
 prompt.
 
-### Step 4 — More packages, only after it boots
+### Step 4 — More packages, only after it boots (in progress)
 
 The rest of the minimal system (for example LVM and software RAID, D-20) is
 added only once step 3 boots. Each new package is checked by booting the
-image again.
+image again. Started on 8 December 2026: [`phase-2-packages.md`](phase-2-packages.md).
 
 ## What does not change
 

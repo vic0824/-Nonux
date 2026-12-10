@@ -99,7 +99,24 @@ def test_login_is_reachable_without_optional_services():
     # a bad line in /etc/sysctl.d, a tmpfiles error or a bad host name must
     # not take the login prompt away: system only waits for them
     deps = {(k, v) for k, _, v in _settings(DINIT_D / "system")}
-    for svc in ("tmpfiles", "sysctl", "hostname"):
+    for svc in ("swap", "tmpfiles", "sysctl", "hostname"):
+        assert ("waits-for", svc) in deps
+        assert ("depends-on", svc) not in deps
+
+
+def test_filesystems_are_checked_before_the_root_is_writable():
+    rw = {(k, v) for k, _, v in _settings(DINIT_D / "root-rw")}
+    assert ("depends-on", "fsck") in rw
+    system = {(k, v) for k, _, v in _settings(DINIT_D / "system")}
+    assert ("depends-on", "fstab") in system
+    fsck = {k: v for k, _, v in _settings(DINIT_D / "fsck")}
+    # a check can take long; the reboot needs the passed control socket
+    assert fsck["start-timeout"] == "0"
+    assert "pass-cs-fd" in fsck["options"].split()
+    # RAID and LVM volumes exist before the check, but a failure there must
+    # not stop the boot by itself (only a missing filesystem does)
+    deps = {(k, v) for k, _, v in _settings(DINIT_D / "fsck")}
+    for svc in ("udev-settle", "mdraid", "lvm"):
         assert ("waits-for", svc) in deps
         assert ("depends-on", svc) not in deps
 
@@ -143,3 +160,42 @@ def test_hostname_script(tmp_path, shell, content, expected):
     )
     assert r.returncode == 0
     assert r.stdout == expected + "\n"
+
+
+@pytest.mark.parametrize("shell", ["sh", "dash", "bash"])
+@pytest.mark.parametrize(
+    "status,code,out",
+    [
+        (0, 0, ""),
+        (1, 0, "errors corrected"),
+        (2, "reboot", "rebooting"),  # the mounted root was changed
+        (3, "reboot", "rebooting"),
+        (4, 1, "errors left"),  # errors left: the boot must fail
+        (5, 1, "errors left"),
+        (6, "reboot", "rebooting"),  # a changed root reboots first
+        (8, 0, "could not be checked"),  # operational error
+        (12, 1, "errors left"),
+        (16, 0, "could not be checked"),  # usage error
+        (32, 0, ""),  # canceled by the user (^C)
+    ],
+)
+def test_fsck_script(tmp_path, shell, status, code, out):
+    if not shutil.which(shell):
+        pytest.skip(f"{shell} not installed")
+    src = (SERVICES / "lib/fsck").read_text()
+    script = src.replace(
+        "/bin/fsck -A -C -a -t noopts=_netdev", f"(exit {status})"
+    ).replace("exec /bin/reboot --use-passed-cfd -r", "echo REBOOT; exit 0")
+    assert script.count(f"(exit {status})") == 1
+    assert "REBOOT" in script
+    (tmp_path / "s").write_text(script)
+    r = subprocess.run(
+        [shell, str(tmp_path / "s")], capture_output=True, text=True, check=False
+    )
+    if code == "reboot":
+        assert r.returncode == 0
+        assert "REBOOT" in r.stdout
+    else:
+        assert r.returncode == code
+        assert "REBOOT" not in r.stdout
+    assert out in r.stdout
