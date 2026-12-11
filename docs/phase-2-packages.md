@@ -158,6 +158,14 @@ The first runs on GitHub found four problems, all fixed:
 
 Still to run: the same check on Vic's laptop, with apk-tools.
 
+On the laptop (11 December), the kernel build stopped at an `oldconfig`
+question: `DM_INIT (NEW)`, which `BLK_DEV_DM=y` makes visible and
+Chimera's config does not answer. On GitHub there is no terminal, so
+`oldconfig` had silently taken the default (no). `nonux.config` now
+answers it, and the `linux-nonux` template runs Kconfig's
+`listnewconfig` before `oldconfig`: the build stops with the list of
+options that `nonux.config` must answer instead of asking.
+
 ## Open points
 
 - libaio's source: pagure.io answers the archive link in the template
