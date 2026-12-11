@@ -1,0 +1,4 @@
+# Optional storage layers link their dinit service here (lvm2's lvm, D-36);
+# fsck waits for each one (waits-for.d). This file keeps the directory, so
+# that dinit does not warn when it is empty: names starting with a dot are
+# not services.

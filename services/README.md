@@ -18,8 +18,8 @@ by itself (D-31).
 ## Boot order
 
 ```
-pseudofs ─┬─ run ─┬─ udevd ── udev-trigger ── udev-settle ·· mdraid ·· lvm
-          │       │  (fsck waits for udev-settle, mdraid and lvm)
+pseudofs ─┬─ run ─┬─ udevd ── udev-trigger ── udev-settle ·· mdraid ·· storage.d
+          │       │  (fsck waits for udev-settle, mdraid and storage.d)
           │       └────────────────────────── fsck ── root-rw ─┬─ fstab ─────────────────┬─ system ── boot ── getty-tty1
           │                                                    │    └─ swap ·············┤                 └─ (getty-ttyS0)
           │                                                    └─ tmpfiles ·· hostname ··┤
@@ -47,15 +47,18 @@ away (dinit reports the failure on the console).
 - `mdraid`: once udev has settled, the RAID arrays still missing a disk
   are started degraded (`mdadm --incremental --run --scan`); complete
   arrays are assembled by udev itself, through mdadm's rules (D-20).
-- `lvm`: the LVM volume groups not yet activated by udev (lvm2's rules)
-  are activated (`vgchange --sysinit --activate ay`), after `mdraid`.
+- `storage.d`: a directory, not a service. Optional storage layers link
+  their service here, and `fsck` waits for each one. The base image has
+  none. `lvm2`, which is optional (D-36), installs its `lvm` service
+  there; that service activates the volume groups not yet activated by
+  udev, after `mdraid`.
 - `fsck`: the filesystems of `/etc/fstab` checked with `fsck -A -a`, in
   the order of their pass numbers, the root first while it is still
   read-only; a filesystem with pass number 0, or not in `/etc/fstab`, is
   not checked (exception E-2). Errors that `fsck -a` may not repair fail
   the boot, so dinit offers `recovery`; a repaired root reboots the
   machine first. No time limit; ^C on the console skips the check. It waits for
-  `udev-settle`, `mdraid` and `lvm`, without needing them: a failing udev
+  `udev-settle`, `mdraid` and what is in `storage.d`, without needing them: a failing udev
   does not stop the boot, a filesystem it was needed for does.
 - `root-rw`: the root made writable (`mnt root-rw`), after `fsck`, with the
   options of its `/etc/fstab` line if there is one. The kernel mounts the

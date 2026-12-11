@@ -7,6 +7,13 @@ the minimal system, now that the image boots to a login prompt
 **Status:** in progress. Each part is checked by booting the image with
 `image/boot-qemu.sh --check` on GitHub (`.github/workflows/boot.yml`).
 
+**Update, 11 December 2026 (D-36):** LVM is no longer in the base image.
+`lvm2` stays in the repository as an optional package, and its `lvm`
+service moved there (`main/lvm2/files-nonux/lvm`). `fsck` now waits for
+whatever is linked in `/etc/dinit.d/storage.d`, where `lvm2` links that
+service. The boot check makes its RAID 1 array without LVM. The text
+below describes parts 1 to 3 as they were merged, with LVM.
+
 ## The parts
 
 Agreed with Vic on 8 December 2026, one at a time:
@@ -57,7 +64,7 @@ All built with `CBUILD_TARGET_PREFIX=/`.
 | `lvm2` | tools' paths in `/bin`, internal programs in `/lib/lvm2`, rules in `/etc/udev/rules.d`, `modprobe` as `/bin/modprobe`; `dmeventd` service after `system`; the bash scripts and `bash`, `jq`, `nvme-cli`, `ugetopt` in `lvm2-scripts` |
 | `mdadm` | `/bin`, `/share/man`; patch: `/bin/readlink` and `/bin/basename` in the rules, no `/usr/bin/systemctl`; monitor service after `system` |
 | `linux-nonux` | `CONFIG_BLK_DEV_DM=y`: nothing would load `dm-mod` before lvm opens `/dev/mapper/control` |
-| `nonux-services` | the services above; depends on `e2fsprogs`, `udev`, `lvm2`, `mdadm` |
+| `nonux-services` | the services above; depends on `e2fsprogs`, `udev`, `mdadm`, `kmod` (`lvm2` until D-36) |
 
 cbuild:
 - `udev/rules.d` and `udev/hwdb.d` join the package-default directories of
@@ -81,7 +88,9 @@ of the root, and fsck's line for each filesystem. On the first disk type:
    `/home` is left clean.
 2. From the running system, with Nonux's tools: a RAID 1 array on the two
    partitions (found through udev's `/dev/disk/by-partlabel` links), an
-   LVM volume on it, ext4, a line in `/etc/fstab` for `/mnt`.
+   LVM volume on it, ext4, a line in `/etc/fstab` for `/mnt`. Since D-36:
+   ext4 directly on the array, mounted by label (`LABEL=nonux-data`), and
+   the check fails if LVM is in the base image.
 3. A boot that must assemble the array, activate the volume, check and
    mount it.
 4. The same boot with the second RAID partition wiped: `mdraid` must start
@@ -156,7 +165,10 @@ The first runs on GitHub found four problems, all fixed:
   reached sulogin as an empty answer: the check now presses `e` alone
   and fails if sulogin does not wait for the password.
 
-Still to run: the same check on Vic's laptop, with apk-tools.
+**Vic's laptop, 11 December 2026** (WSL2, Debian 13, packages from main
+after cports#10 and -Nonux#28): `boot-qemu.sh --check` all good with
+apk-tools in the root, from all six disk types, including RAID 1 (also
+degraded), LVM, `/home` and swap.
 
 On the laptop (11 December), the kernel build stopped at an `oldconfig`
 question: `DM_INIT (NEW)`, which `BLK_DEV_DM=y` makes visible and

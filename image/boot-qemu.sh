@@ -23,9 +23,10 @@
 #   it checks that the root and /home filesystems were left clean. On the
 #   first disk type it also checks that fsck repairs /home at boot, and
 #   that the boot stops at the recovery prompt when fsck cannot; it makes a
-#   RAID 1 array with an LVM volume on it, mounted on /mnt, from the running
-#   system, and checks that later boots assemble, activate, check and mount
-#   it, also with one of the two RAID disks wiped (the array runs degraded).
+#   RAID 1 array with ext4 on it, mounted on /mnt, from the running system
+#   (no LVM: an optional package, D-36), and checks that later boots
+#   assemble, check and mount it, also with one of the two RAID disks wiped
+#   (the array runs degraded).
 #
 # Environment:
 #   DISKS          disk types to try: virtio sata ide nvme usb scsi (default
@@ -133,11 +134,15 @@ for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     bin/modprobe \
     lib/udev/udevd bin/udevadm etc/udev/rules.d/60-persistent-storage.rules \
     etc/udev/hwdb.bin bin/mdadm etc/udev/rules.d/64-md-raid-assembly.rules \
-    bin/lvm etc/udev/rules.d/69-dm-lvm.rules etc/udev/rules.d/10-dm.rules; do
+    etc/dinit.d/storage.d/.keep; do
     [ -e "$ROOT/$f" ] || fail "/$f missing"
     # an absolute link would be followed on this machine, not in the root
     t=$(readlink "$ROOT/$f" || :)
     case $t in /*) [ -e "$ROOT$t" ] || fail "/$f points to $t, missing in the root" ;; esac
+done
+# LVM is an optional package, not part of the base image (D-36)
+for f in bin/lvm bin/vgchange etc/dinit.d/lvm etc/lvm; do
+    if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then fail "the root has /$f: LVM is not in the base image (D-36)"; fi
 done
 # udev's rules and hwdb sources are package defaults in /etc/udev (D-35)
 for f in lib/udev/rules.d lib/udev/hwdb.d; do
@@ -380,8 +385,8 @@ power_off() {
     fi
 }
 
-# The RAID array and the LVM volume on it, as the running system sees them
-STORAGE_CMD="echo S:md=\$(grep -Ec '^md[0-9]* : active (\\(auto-read-only\\) )?raid1' /proc/mdstat) disks=\$(grep -o '\[[U_]*\]' /proc/mdstat | head -1) lv=\$(test -b /dev/nonux/data && echo yes || echo no) mnt=\$(grep -c ' /mnt ext4 rw' /proc/mounts) data=\$(cat /mnt/witness) mdraid=\$(dinitctl is-started mdraid >/dev/null && echo started || echo no) lvm=\$(dinitctl is-started lvm >/dev/null && echo started || echo no) END\$((1 + 1))"
+# The RAID array and the filesystem on it, as the running system sees them
+STORAGE_CMD="echo S:md=\$(grep -Ec '^md[0-9]* : active (\\(auto-read-only\\) )?raid1' /proc/mdstat) disks=\$(grep -o '\[[U_]*\]' /proc/mdstat | head -1) mnt=\$(grep -c ' /mnt ext4 rw' /proc/mounts) data=\$(cat /mnt/witness) mdraid=\$(dinitctl is-started mdraid >/dev/null && echo started || echo no) END\$((1 + 1))"
 
 # Boots, logs in, prints the state of the storage and powers off
 storage_boot() {
@@ -393,7 +398,7 @@ storage_boot() {
     echo "   $res"
     power_off
     grep -qF "nonux-data: clean," "$WORK/out" ||
-        { cat "$WORK/out"; fail "no sign of fsck checking the LVM volume at boot"; }
+        { cat "$WORK/out"; fail "no sign of fsck checking the RAID filesystem at boot"; }
 }
 
 # Waits until the boot log has the text $1; with $2, types it into the
@@ -456,23 +461,24 @@ for d in $DISKS; do
     echo "   fsck checked the root and /home; powered off; both filesystems clean"
     if [ "$first" = 0 ]; then
         grep -qF "nonux-data: clean," "$WORK/out" ||
-            { cat "$WORK/out"; fail "no sign of fsck checking the LVM volume at boot"; }
+            { cat "$WORK/out"; fail "no sign of fsck checking the RAID filesystem at boot"; }
     fi
     if [ "$first" = 1 ]; then
         # RAID 1 on the two empty partitions, found through udev's links,
-        # an LVM volume on it, ext4 on that, in /etc/fstab on /mnt: what an
-        # administrator would do, with Nonux's own tools
-        echo "   RAID 1 and LVM made from the running system"
+        # ext4 on it, in /etc/fstab on /mnt by label (the array comes back
+        # as md127 at the next boot): what an administrator would do, with
+        # Nonux's own tools
+        echo "   RAID 1 made from the running system"
         start_qemu
         login_root
-        send "yes | mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 /dev/disk/by-partlabel/nonux-raid-a /dev/disk/by-partlabel/nonux-raid-b && pvcreate -q -y /dev/md0 && vgcreate -q nonux /dev/md0 && lvcreate -q -y -n data -l 100%FREE nonux && mkfs.ext4 -q -F -L nonux-data /dev/nonux/data && echo '/dev/nonux/data /mnt ext4 defaults 0 2' >> /etc/fstab && mount /mnt && echo nonux-data > /mnt/witness && echo SETUP-\$((2 + 3))"
+        send "yes | mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 /dev/disk/by-partlabel/nonux-raid-a /dev/disk/by-partlabel/nonux-raid-b && mkfs.ext4 -q -F -L nonux-data /dev/md0 && echo 'LABEL=nonux-data /mnt ext4 defaults 0 2' >> /etc/fstab && mount /mnt && echo nonux-data > /mnt/witness && echo SETUP-\$((2 + 3))"
         wait_for "SETUP-5"
         power_off
-        echo "   boot: udev assembles the array and activates the volume, fsck checks it"
+        echo "   boot: udev assembles the array, fsck checks it"
         storage_boot
-        want="md=1 disks=[UU] lv=yes mnt=1 data=nonux-data mdraid=started lvm=started END2"
+        want="md=1 disks=[UU] mnt=1 data=nonux-data mdraid=started END2"
         [ "$res" = "$want" ] ||
-            { cat "$WORK/out"; fail "unexpected state of RAID and LVM: $res (expected: $want)"; }
+            { cat "$WORK/out"; fail "unexpected state of the RAID array: $res (expected: $want)"; }
         # one disk of the array wiped: udev alone does not start an array
         # with a disk missing, mdraid does, degraded
         echo "   boot with the second RAID disk wiped: the array must run degraded"
@@ -480,9 +486,9 @@ for d in $DISKS; do
         dd if=/dev/zero of="$IMG" bs=1M seek="$OFF" count=1 conv=notrunc status=none ||
             fail "could not wipe the second RAID partition"
         storage_boot
-        want="md=1 disks=[U_] lv=yes mnt=1 data=nonux-data mdraid=started lvm=started END2"
+        want="md=1 disks=[U_] mnt=1 data=nonux-data mdraid=started END2"
         [ "$res" = "$want" ] ||
-            { cat "$WORK/out"; fail "unexpected state of RAID and LVM: $res (expected: $want)"; }
+            { cat "$WORK/out"; fail "unexpected state of the RAID array: $res (expected: $want)"; }
         fs_unmounted 1 || { cat "$WORK/out"; fail "the root was not unmounted cleanly"; }
         # the check above must be able to fail: once, stop QEMU without a
         # power off while root is logged in, and expect a dirty root
@@ -533,8 +539,8 @@ for d in $DISKS; do
 done
 
 echo "== All good: the kernel mounted the root and started dinit by itself, our"
-echo "   services checked the filesystems, assembled the RAID array (degraded),"
-echo "   activated LVM, mounted /home and /mnt, turned on swap and brought the"
+echo "   services checked the filesystems, assembled the RAID array (also"
+echo "   degraded), mounted /home and /mnt, turned on swap and brought the"
 echo "   system up to a login prompt, root logged in and the power off left the"
 echo "   filesystems clean, from: $DISKS. The disk image stays in"
 echo "   $IMG; boot it by hand with image/boot-qemu.sh (without --check)."
