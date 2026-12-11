@@ -826,6 +826,16 @@ of the step 4 work stops being used by default.
 - The `Boot` workflow keeps building `lvm2`, so the optional package does
   not rot; a boot test with lvm2 installed is left for later.
 - D-21's "snapshots with LVM" now needs `lvm2` installed by hand.
+- A system installed before D-36 that uses LVM must run `apk add lvm2`
+  before upgrading: lvm2 came in only as a dependency of
+  `nonux-services`, so apk would remove it with the upgrade (found by the
+  review; no such system exists yet).
+- `lvm2`'s service needs the services of `nonux-services` (`mdraid`,
+  `udev-settle`, ...): on Nonux, lvm2 is installed on top of the base
+  image, never without it.
+- The device mapper's targets (`dm-snapshot`, `dm-raid`, `dm-thin-pool`,
+  ...) stay kernel modules, loaded on demand, so that `apk add lvm2` can
+  open LVM disks made by other systems.
 
 ---
 

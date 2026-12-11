@@ -140,8 +140,14 @@ for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     t=$(readlink "$ROOT/$f" || :)
     case $t in /*) [ -e "$ROOT$t" ] || fail "/$f points to $t, missing in the root" ;; esac
 done
-# LVM is an optional package, not part of the base image (D-36)
-for f in bin/lvm bin/vgchange etc/dinit.d/lvm etc/lvm; do
+# LVM is an optional package, not part of the base image (D-36): neither
+# its packages nor its files
+for p in lvm2 lvm2-dm lvm2-dinit libaio; do
+    if sudo "$APK" --root "$ROOT" info -e "$p" >/dev/null 2>&1; then
+        fail "$p is installed, but LVM is not in the base image (D-36)"
+    fi
+done
+for f in bin/lvm bin/vgchange bin/dmsetup etc/dinit.d/lvm etc/lvm; do
     if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then fail "the root has /$f: LVM is not in the base image (D-36)"; fi
 done
 # udev's rules and hwdb sources are package defaults in /etc/udev (D-35)
