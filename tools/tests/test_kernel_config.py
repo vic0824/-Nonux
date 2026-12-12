@@ -77,10 +77,16 @@ def test_fragment_meets_d22():
 
 def test_fragment_names_exist_in_chimera_config():
     # a misspelt option would be appended and then dropped by Kconfig; the
-    # template stops the build for it, this catches it earlier
+    # template stops the build for it, this catches it earlier. An option
+    # that only a change here makes visible (DM_INIT with BLK_DEV_DM=y) is
+    # not in Chimera's config: the fragment may only turn such an option
+    # off (a misspelt one then changes nothing), and the template stops the
+    # build when Kconfig would ask about one the fragment does not answer.
     base = _config(LTS / "files/config-x86_64.generic")
-    for name in _config(FRAGMENT):
-        assert name in base, f"{name} is not in Chimera's x86_64 config"
+    for name, val in _config(FRAGMENT).items():
+        assert name in base or val == "n", (
+            f"{name} is not in Chimera's x86_64 config"
+        )
 
 
 def test_no_uevent_helper_and_no_sbin():

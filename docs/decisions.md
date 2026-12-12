@@ -18,7 +18,7 @@ repeated here.
 | D-18 | Services and package defaults in `/etc` | taken |
 | D-18b | Boot: our own services in phase 2, shell only as a documented exception | taken |
 | D-19 | No disk encryption | taken |
-| D-20 | LVM and software RAID yes; zram and kdump no | taken |
+| D-20 | LVM and software RAID yes; zram and kdump no | taken, LVM revised by D-36 |
 | D-21 | ext4, no snapshots | taken |
 | D-22 | No initramfs, root on a plain partition | taken |
 | H-1 | `/tmp` in RAM, `/var/tmp` forbidden | taken |
@@ -41,6 +41,7 @@ repeated here.
 | D-33 | `nonux-services` packaged from `services/` through a link in cports | taken |
 | D-34 | Graphical desktop without PAM: which one, and how a session starts | open, later |
 | D-35 | udev in the base system; its rules and hwdb sources only in `/etc/udev` | taken |
+| D-36 | LVM out of the base image, an optional package; software RAID stays (revises D-20) | taken |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -290,7 +291,8 @@ has fewer packages.
 
 ## D-20 — Volumes: LVM and software RAID yes, zram and kdump no
 
-**Status:** taken (Vittorio, 26 November 2026).
+**Status:** taken (Vittorio, 26 November 2026). LVM revised by D-36
+(11 December 2026): an optional package, not in the base image.
 
 **Decision:** the system supports LVM and software RAID (`mdadm`). It
 supports neither zram nor kdump.
@@ -776,6 +778,64 @@ and the disk links work as users expect. The cost is the size of udev
 - `udevadm` still has strings with `/usr` in code that udev does not use
   (`os-release`, `nologin`, the `/usr` update check of systemd's shared
   code): left for the path audit of phase 3.
+
+---
+
+### D-36 — LVM out of the base image; software RAID stays (11 December 2026)
+
+**Status:** taken by Vic on 11 December 2026, after a pros and cons
+analysis in the project chat. It revises the LVM part of D-20.
+
+**Context.** Step 4 brought LVM and software RAID in, as D-20 asked, and
+both passed the boot check. Vic asked what Nonux would lose without LVM.
+Without an initramfs (D-22) LVM cannot hold the root unless the kernel
+sets it up from its command line (`dm-mod.create=`, `DM_INIT`), which Nonux
+does not use; so LVM only serves `/home` and data disks.
+
+**Pros of removing it from the base image.** Fewer system scripts and
+services (A-1): lvm2 brings a boot service, udev rules, a large
+configuration file and helper scripts that need bash and jq. A one-disk PC
+rarely needs it, and plain partitions are easier to understand and to
+repair. A smaller build and boot (no lvm2 or libaio in the image) and a
+faster boot check.
+
+**Cons.** No resizing or snapshots of volumes (D-21's manual snapshots go
+with it; a filesystem with snapshots could come back later). Disks set up
+with LVM by another system cannot be mounted until lvm2 is installed. Part
+of the step 4 work stops being used by default.
+
+**Decision.**
+1. The base image (`nonux-services` and what it depends on) has no LVM.
+   Software RAID (`mdadm`, the `mdraid` service) stays.
+2. `lvm2` stays in the repository as an optional package, still built and
+   kept without `/usr`. Its boot service (`lvm`, activating the volume
+   groups that udev has not activated) moves from `services/` into the
+   package (`main/lvm2/files-nonux`), like `dmeventd`.
+3. Optional storage layers hook into the boot without a change to
+   `nonux-services`: `fsck` waits for every service linked in
+   `/etc/dinit.d/storage.d` (`waits-for.d`), and `lvm2` installs a link
+   there. Installing `lvm2` is enough for its volumes to be activated
+   before the filesystems are checked and mounted.
+4. The device mapper stays built into the kernel (`BLK_DEV_DM=y`): it costs
+   little, and LVM installed later, or disk encryption (D-19 revisited),
+   needs it at boot without a module.
+
+**Consequences.**
+- The boot check makes its RAID 1 array without LVM: ext4 directly on the
+  array, mounted on `/mnt` by label.
+- The `Boot` workflow keeps building `lvm2`, so the optional package does
+  not rot; a boot test with lvm2 installed is left for later.
+- D-21's "snapshots with LVM" now needs `lvm2` installed by hand.
+- A system installed before D-36 that uses LVM must run `apk add lvm2`
+  before upgrading: lvm2 came in only as a dependency of
+  `nonux-services`, so apk would remove it with the upgrade (found by the
+  review; no such system exists yet).
+- `lvm2`'s service needs the services of `nonux-services` (`mdraid`,
+  `udev-settle`, ...): on Nonux, lvm2 is installed on top of the base
+  image, never without it.
+- The device mapper's targets (`dm-snapshot`, `dm-raid`, `dm-thin-pool`,
+  ...) stay kernel modules, loaded on demand, so that `apk add lvm2` can
+  open LVM disks made by other systems.
 
 ---
 

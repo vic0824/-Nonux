@@ -16,6 +16,7 @@ import pytest
 
 SERVICES = pathlib.Path(__file__).resolve().parents[2] / "services"
 DINIT_D = SERVICES / "dinit.d"
+DEP_DIRS = {"/etc/dinit.d/boot.d", "/etc/dinit.d/storage.d"}
 FORBIDDEN = re.compile(
     r"(?<![\w.-])/(usr|sbin|libexec|lib32|lib64|opt|media|srv|var/run|var/lock|var/tmp)\b"
 )
@@ -76,7 +77,12 @@ def test_dependencies_exist():
             if k in DEP_KEYS:
                 assert v in names, f"{p.name}: {k} {v}, no such service"
             elif k.endswith(".d") or k == "waits-for.d":
-                assert v == "/etc/dinit.d/boot.d", f"{p.name}: {k} {v}"
+                # boot.d: enabled services; storage.d: optional storage
+                # layers such as lvm2's lvm (D-36)
+                assert v in DEP_DIRS, f"{p.name}: {k} {v}"
+                assert (SERVICES / pathlib.Path(v).name).is_dir() or (
+                    v == "/etc/dinit.d/boot.d"
+                ), f"{p.name}: {v} is not shipped by nonux-services"
 
 
 def test_colon_settings_come_last():
@@ -113,12 +119,18 @@ def test_filesystems_are_checked_before_the_root_is_writable():
     # a check can take long; the reboot needs the passed control socket
     assert fsck["start-timeout"] == "0"
     assert "pass-cs-fd" in fsck["options"].split()
-    # RAID and LVM volumes exist before the check, but a failure there must
-    # not stop the boot by itself (only a missing filesystem does)
+    # RAID arrays and optional storage layers (lvm2, D-36) exist before the
+    # check, but a failure there must not stop the boot by itself (only a
+    # missing filesystem does)
     deps = {(k, v) for k, _, v in _settings(DINIT_D / "fsck")}
-    for svc in ("udev-settle", "mdraid", "lvm"):
+    for svc in ("udev-settle", "mdraid"):
         assert ("waits-for", svc) in deps
         assert ("depends-on", svc) not in deps
+    assert ("waits-for.d", "/etc/dinit.d/storage.d") in deps
+    assert not (DINIT_D / "lvm").exists(), "lvm belongs to the lvm2 package (D-36)"
+    # the directory exists even when empty, so dinit does not warn; a name
+    # starting with a dot is not a service for dinit
+    assert [p.name for p in (SERVICES / "storage.d").iterdir()] == [".keep"]
 
 
 def test_shell_scripts_are_listed_exceptions():
