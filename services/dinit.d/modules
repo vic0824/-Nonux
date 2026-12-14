@@ -1,0 +1,10 @@
+# The modules listed in /etc/modules-load.d (and /run/modules-load.d), by
+# dinit-chimera's compiled helper (D-32), which reads no other directory
+# (D-18). A name with no module is skipped without a word (the helper's
+# choice); a module that fails to load fails this service, which dinit
+# reports on the console. udevd only waits for it: the boot goes on.
+type = scripted
+command = /lib/dinit-chimera/kmod modules
+depends-on: pseudofs
+depends-on: run
+waits-for: modules-early

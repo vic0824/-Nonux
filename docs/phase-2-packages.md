@@ -27,7 +27,19 @@ Agreed with Vic on 8 December 2026, one at a time:
    services.
 4. **Leftovers:** modules from `/etc/modules-load.d`, the random seed, the
    clock, machine-id, loopback networking, `/etc/os-release` (it still
-   says Chimera) and a check for empty passwords.
+   says Chimera) and a check for empty passwords. Taken one point at a
+   time with Vic, each with its pros and cons:
+   - **Kernel modules by name** (Vic, 14 December 2026): two services,
+     with `dinit-chimera`'s compiled `kmod` helper and no script.
+     `modules-early` loads the modules of the kernel's `modules.devname`
+     list, so that `/dev/fuse`, `/dev/net/tun` and `/dev/loop-control`
+     exist (fuse, tun and loop are modules in our kernel); `modules` loads
+     what `/etc/modules-load.d` lists (flatpak and kio-fuse ship `fuse`,
+     slirp4netns `tun`, cdrkit `sg`). Both before `udevd`, which only
+     waits for them. The boot check puts `nlmon` in
+     `/etc/modules-load.d` and expects it loaded, and expects the three
+     device files. A name with no module is skipped silently by the
+     helper (upstream's choice).
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 

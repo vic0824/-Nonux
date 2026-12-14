@@ -129,7 +129,8 @@ KVER="${KERNEL##*/vmlinuz-}"
 [ "$(readlink "$ROOT/bin/init")" = dinit ] && [ -x "$ROOT/bin/dinit" ] ||
     fail "/bin/init is not a link to dinit"
 for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
-    lib/dinit-chimera/mnt lib/dinit-chimera/swap lib/nonux-services/fsck \
+    lib/dinit-chimera/mnt lib/dinit-chimera/swap lib/dinit-chimera/kmod \
+    lib/nonux-services/fsck \
     bin/agetty bin/login bin/umount bin/fsck bin/fsck.ext4 bin/e2fsck \
     bin/modprobe \
     lib/udev/udevd bin/udevadm etc/udev/rules.d/60-persistent-storage.rules \
@@ -182,7 +183,7 @@ cp "$KERNEL" "$WORK/vmlinuz"
 # What the installer or the administrator would do, written down here: a
 # login prompt on the serial console too (QEMU's console), and a password
 # for root, set by the root's own chpasswd (shadow without PAM, D-30).
-echo "== 1b. Configuration: getty on ttyS0, root's password"
+echo "== 1b. Configuration: getty on ttyS0, root's password, a module to load"
 sudo ln -sfn ../getty-ttyS0 "$ROOT/etc/dinit.d/boot.d/getty-ttyS0"
 # no -c: chpasswd must take the method from ENCRYPT_METHOD in
 # /etc/login.defs; without it shadow falls back to DES ('$6$' is SHA-512)
@@ -190,6 +191,10 @@ printf 'root:%s\n' "$ROOT_PASSWORD" | sudo chroot "$ROOT" /bin/chpasswd ||
     fail "chpasswd in the root failed"
 sudo grep -q '^root:\$6\$' "$ROOT/etc/shadow" ||
     fail "root's password is not hashed with SHA-512 (ENCRYPT_METHOD in /etc/login.defs)"
+# a module named in /etc/modules-load.d, which nothing else loads (nlmon,
+# the netlink monitor): the modules service must load it at boot
+sudo mkdir -p "$ROOT/etc/modules-load.d"
+echo nlmon | sudo tee "$ROOT/etc/modules-load.d/nonux-check.conf" >/dev/null
 
 echo "== 2. Disk image: GPT with the root, /home and swap: $IMG"
 # 1 MiB of GPT and alignment before the partitions, 33 sectors after them
@@ -445,12 +450,12 @@ for d in $DISKS; do
     login_root
     # one line: the shell may read it before all of it has arrived
     # PID 1's program: its comm is "init", the name the kernel ran
-    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
     power_off
-    want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes rw=w run=1 host=nonux"
+    want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes devnodes=yes nlmon=1 rw=w run=1 host=nonux"
     want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 data=$want_data udevd=started"
     want="$want bypartuuid=$DEV system=started user=root END2"
     [ "$res" = "$want" ] ||
