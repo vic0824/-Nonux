@@ -190,6 +190,20 @@ answers it, and the `linux-nonux` template runs Kconfig's
 `listnewconfig` before `oldconfig`: the build stops with the list of
 options that `nonux.config` must answer instead of asking.
 
+## OpenSSL 4 (14 December 2026)
+
+On 13 December Chimera moved to OpenSSL 4: a new `openssl4` package, and
+`ca-certificates` now depends on it. cbuild updates the build root from
+Chimera's repository, and `openssl4` conflicts with `openssl3` (both
+provide the `openssl` command), so every package that still asked for
+`openssl3-devel` stopped building, on `nonux` too. As D-27 takes build
+dependencies at Chimera's remote version, Nonux follows: `main/openssl4`
+is Chimera's template with the same changes as `openssl3` (prefix from
+cbuild, absolute `/lib` libdir, `pkgconf`), and `ca-certificates`,
+`chimerautils`, `apk-tools` and `kmod` build against `openssl4-devel`
+(pkgrel bumped, no version updates). The image uses `openssl4`;
+`openssl3` stays in the tree, unused by the image.
+
 ## Open points
 
 - libaio's source: pagure.io answers the archive link in the template
