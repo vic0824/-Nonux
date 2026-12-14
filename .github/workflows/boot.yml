@@ -156,7 +156,7 @@ jobs:
         run: |
           cd cports
           for p in base-files base-shells musl zlib-ng-compat zstd ncurses \
-              libedit xz bzip2 attr acl libxo libcap openssl3 debianutils \
+              libedit xz bzip2 attr acl libxo libcap openssl4 debianutils \
               sd-tools chimerautils ca-certificates apk-tools \
               dinit dinit-chimera kmod shadow \
               nyagetty util-linux e2fsprogs udev libaio lvm2 mdadm \

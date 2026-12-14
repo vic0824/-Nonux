@@ -10,7 +10,7 @@ main/apk-tools
 main/util-linux
 main/linux-stable
 main/zlib-ng-compat
-main/openssl3
+main/openssl4
 main/zstd
 main/xz
 main/bzip2

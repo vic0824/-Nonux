@@ -26,7 +26,7 @@ Chimera's own choices, as phase 0 foresaw (`tools/usr-inventory/minimal.txt`):
 | `sd-tools` | `sd-tmpfiles` and `sd-sysusers`, which chimerautils and base-files need | three patches (below), trigger without `/usr` |
 | `base-shells` | writes `/etc/shells` from `/etc/shells.d` | trigger without `/usr` |
 | `debianutils` | `run-parts`, `ischroot`, `savelog` | none |
-| `openssl3` | `libcrypto` for chimerautils and apk | prefix from cbuild; absolute `/lib` libdir, so libcrypto looks for engines and modules in `/lib/...` and not `//lib/...` |
+| `openssl4` | `libcrypto` for chimerautils, apk and kmod | prefix from cbuild; absolute `/lib` libdir, so libcrypto looks for its modules in `/lib/...` and not `//lib/...`. It was `openssl3` until 14 December 2026, when Chimera moved to OpenSSL 4 (`docs/phase-2-packages.md`) |
 | `libcap` | for sd-tools | directories from cbuild, also at build time (they go into `libcap.pc`) |
 | `bzip2` | `libbz2` | `bzip2.pc` with `prefix=/` |
 | `xz`, `acl`, `attr`, `libxo` | libraries of chimerautils | none |
@@ -179,7 +179,7 @@ In the cports directory, on the branch of this step:
 
 ```
 for p in base-files musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr \
-    acl libxo libcap openssl3 debianutils sd-tools chimerautils base-shells \
+    acl libxo libcap openssl4 debianutils sd-tools chimerautils base-shells \
     ca-certificates apk-tools; do
     CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/$p || break
 done
