@@ -123,6 +123,12 @@ KERNEL="$1"
 KVER="${KERNEL##*/vmlinuz-}"
 [ -f "$ROOT/lib/modules/$KVER/modules.dep" ] ||
     fail "/lib/modules/$KVER/modules.dep missing"
+# modules-early loads this list (/dev/fuse, /dev/net/tun, /dev/loop-control);
+# without it the helper does nothing and says nothing
+for m in fuse tun loop; do
+    grep -q "^$m " "$ROOT/lib/modules/$KVER/modules.devname" 2>/dev/null ||
+        fail "$m is not in /lib/modules/$KVER/modules.devname"
+done
 [ -d "$ROOT/dev" ] || fail "/dev missing: the kernel mounts devtmpfs there"
 [ -x "$ROOT/bin/sh" ] || fail "/bin/sh missing"
 # the kernel runs /bin/init by itself: dinit (D-31)
@@ -450,13 +456,13 @@ for d in $DISKS; do
     login_root
     # one line: the shell may read it before all of it has arrived
     # PID 1's program: its comm is "init", the name the kernel ran
-    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) modsvc=\$(dinitctl is-started modules-early >/dev/null && dinitctl is-started modules >/dev/null && echo started || echo no) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
     power_off
     want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes devnodes=yes nlmon=1 rw=w run=1 host=nonux"
-    want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 data=$want_data udevd=started"
+    want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 data=$want_data modsvc=started udevd=started"
     want="$want bypartuuid=$DEV system=started user=root END2"
     [ "$res" = "$want" ] ||
         { cat "$WORK/out"; fail "unexpected answer from the shell: $res (expected: $want)"; }

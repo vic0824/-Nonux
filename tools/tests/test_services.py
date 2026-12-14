@@ -141,6 +141,12 @@ def test_modules_load_before_udevd_without_blocking_it():
     for svc in ("modules-early", "modules"):
         assert ("waits-for", svc) in udevd
         assert ("depends-on", svc) not in udevd
+    modules = {(k, v) for k, _, v in _settings(DINIT_D / "modules")}
+    # /run/modules-load.d is read too
+    assert ("depends-on", "run") in modules
+    # settings of a module named at boot exist only once it is loaded
+    sysctl = {(k, v) for k, _, v in _settings(DINIT_D / "sysctl")}
+    assert ("waits-for", "modules") in sysctl
     cmds = {
         svc: {k: v for k, _, v in _settings(DINIT_D / svc)}["command"]
         for svc in ("modules-early", "modules")
