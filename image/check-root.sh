@@ -6,7 +6,7 @@
 # Run it as a normal user, after these builds in the cports directory
 # (each one as CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>):
 #   base-files base-shells musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr acl
-#   libxo libcap openssl3 debianutils sd-tools chimerautils llvm23 llvm
+#   libxo libcap openssl4 debianutils sd-tools chimerautils llvm23 llvm
 #   ca-certificates apk-tools
 # (llvm23 for libc++, which a few chimerautils programs use, and llvm for
 # the llvm-runtimes metapackage chimerautils depends on)
@@ -50,7 +50,7 @@ WITHOUT_APK="${WITHOUT_APK:-0}"
 # what the root is made of: apk pulls in the rest by itself
 TOP='base-files base-shells musl chimerautils'
 BUILT='base-files base-shells musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr acl
-libxo libcap openssl3 debianutils sd-tools chimerautils llvm23 llvm'
+libxo libcap openssl4 debianutils sd-tools chimerautils llvm23 llvm'
 if [ "$WITHOUT_APK" = 1 ]; then
     echo "NOTE: WITHOUT_APK=1, apk-tools and ca-certificates are left out."
 else
