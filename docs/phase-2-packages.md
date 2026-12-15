@@ -71,7 +71,7 @@ Agreed with Vic on 8 December 2026, one at a time:
      ignore a one-second difference, and `hwclock` now stops before
      `swclock`. The boot check puts an offset in `/var/lib/swclock`,
      starts QEMU once with the RTC in 2005 and expects the kernel to have
-     set 2005 from it, the time brought forward by `swclock`, both
+     set 2005 from it (the root's last mount time), the time brought forward by `swclock`, both
      services started, and the RTC written when `hwclock` is stopped
      (e2fsck takes a time before 2010 as a broken clock and checks no
      time stamps).

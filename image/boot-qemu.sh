@@ -540,14 +540,24 @@ for d in $DISKS; do
         start_qemu
         QEMU_RTC=
         login_root
-        send "echo C:hctosys=\$(dmesg | grep -c 'setting system clock to 2005-') rtc=\$(test \$(cat /sys/class/rtc/rtc0/since_epoch) -lt 1200000000 && echo 2005 || echo other) now=\$(test \$(date +%s) -ge $RUN_START && echo forward || echo behind) clocks=\$(dinitctl is-started hwclock >/dev/null && dinitctl is-started swclock >/dev/null && echo started || echo no) rtcwrite=\$(dinitctl stop hwclock >/dev/null && d=\$((\$(date +%s) - \$(cat /sys/class/rtc/rtc0/since_epoch))) && test \$d -ge -5 -a \$d -le 5 && echo yes || echo no) END\$((1 + 1))"
+        send "echo C:rtc=\$(test \$(cat /sys/class/rtc/rtc0/since_epoch) -lt 1200000000 && echo 2005 || echo other) now=\$(test \$(date +%s) -ge $RUN_START && echo forward || echo behind) clocks=\$(dinitctl is-started hwclock >/dev/null && dinitctl is-started swclock >/dev/null && echo started || echo no) rtcwrite=\$(dinitctl stop hwclock >/dev/null && d=\$((\$(date +%s) - \$(cat /sys/class/rtc/rtc0/since_epoch))) && test \$d -ge -5 -a \$d -le 5 && echo yes || echo no) END\$((1 + 1))"
         wait_for "END2"
-        res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*C:\(hctosys=.*END2\).*/\1/p' | tail -1)"
+        res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*C:\(rtc=.*END2\).*/\1/p' | tail -1)"
         echo "   $res"
         power_off
-        want="hctosys=1 rtc=2005 now=forward clocks=started rtcwrite=yes END2"
+        want="rtc=2005 now=forward clocks=started rtcwrite=yes END2"
         [ "$res" = "$want" ] ||
             { cat "$WORK/out"; fail "unexpected state of the clock: $res (expected: $want)"; }
+        # the kernel did set 2005 from the RTC (KVM's own clock would give
+        # the host's time): root-rw, before swclock, stamped the root's
+        # last mount time with it
+        part_out 1
+        lm="$(dumpe2fs -h "$WORK/part.img" 2>/dev/null | sed -n 's/^Last mount time: *//p')"
+        rm -f "$WORK/part.img"
+        case "$lm" in
+            *" 2005") echo "   the root was mounted in 2005 ($lm), the clock moved forward after" ;;
+            *) fail "the root's last mount time is $lm, not in 2005: the kernel did not take the time from the RTC" ;;
+        esac
         # the check above must be able to fail: once, stop QEMU without a
         # power off while root is logged in, and expect a dirty root
         first=0
