@@ -54,6 +54,27 @@ Agreed with Vic on 8 December 2026, one at a time:
      every run). A disk image copied after it
      has booted carries the same saved seed; seedrng mixes in the time
      and fresh kernel randomness before saving.
+   - **The clock** (Vic, 15 December 2026): `hwclock` and `swclock`
+     services, with `dinit-chimera`'s compiled helpers and no script
+     (Chimera's `clock.sh` reads `/etc/hwclock`; the helpers read
+     `/etc/adjtime` by themselves). The kernel already sets the time from
+     the RTC as UTC (`RTC_HCTOSYS`) and writes it back only under NTP
+     (`RTC_SYSTOHC`). `hwclock` handles an RTC in local time and writes
+     the RTC at shutdown; `swclock` keeps the time from going back across
+     boots with a timestamp in `/var/lib/swclock`. Local time needs time
+     zone data, which the image does not have yet: until then it means
+     UTC. The review (D-26) found that upstream `swclock` trusts a saved
+     RTC offset over its timestamp, so after a flat battery the clock
+     stayed years behind, and that the offset, saved before `hwclock`
+     wrote the RTC, made the clock gain up to a second at every boot. Two
+     patches (proposable upstream) make the newer of the two win and
+     ignore a one-second difference, and `hwclock` now stops before
+     `swclock`. The boot check puts an offset in `/var/lib/swclock`,
+     starts QEMU once with the RTC in 2005 and expects the kernel to have
+     set 2005 from it (the root's last mount time), the time brought forward by `swclock`, both
+     services started, and the RTC written when `hwclock` is stopped
+     (e2fsck takes a time before 2010 as a broken clock and checks no
+     time stamps).
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 

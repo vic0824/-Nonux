@@ -23,8 +23,10 @@ pseudofs ─┬─ modules-early ·· modules ·· udevd, sysctl   (modules need
           │       │  (fsck waits for udev-settle, mdraid and storage.d)
           │       └────────────────────────── fsck ── root-rw ─┬─ fstab ─────────────────┬─ system ── boot ── getty-tty1
           │                                                    │    ├─ swap ·············┤                 └─ (getty-ttyS0)
-          │                                                    │    └─ rng ··············┤
+          │                                                    │    ├─ rng ··············┤
+          │                                                    │    └─ swclock ··········┤   (swclock waits for tmpfiles; hwclock for swclock)
           │                                                    └─ tmpfiles ·· hostname ··┤
+          ├─ hwclock ····································································┤
           └─ sysctl ·····································································┘
 ```
 
@@ -32,9 +34,9 @@ A solid line is `depends-on` (the service needs the other one started), a
 dotted one `waits-for` (it waits for the other one to start or fail).
 `system` needs the mounts, the writable root and the filesystems of
 `/etc/fstab`; it only waits for `swap`, `tmpfiles`, `sysctl`,
-`hostname` and `rng`, so that a bad swap line, a bad line in
-`/etc/sysctl.d` or `/etc/tmpfiles.d`, a bad host name or a lost seed does
-not take the login prompt away (dinit reports the failure on the console).
+`hostname`, `rng`, `hwclock` and `swclock`, so that a bad swap line, a
+bad line in `/etc/sysctl.d` or `/etc/tmpfiles.d`, a bad host name, a lost
+seed or a missing hardware clock does not take the login prompt away (dinit reports the failure on the console).
 
 - `pseudofs`: `/proc`, `/sys`, `/dev`, `/dev/pts`, `/dev/shm` and the
   other kernel filesystems, by `/lib/dinit-chimera/mnt prepare`.
@@ -85,6 +87,18 @@ not take the login prompt away (dinit reports the failure on the console).
   `/var/lib` there; it runs again at shutdown, before the unmounts. Its
   messages are in `dinitctl catlog rng`; the console shows only that it
   failed.
+- `hwclock` and `swclock`: the clock, by `dinit-chimera`'s compiled
+  helpers (D-32). The kernel sets the time from the hardware clock (RTC)
+  at boot, as UTC. `hwclock` tells the kernel the time zone, corrects the
+  time if `/etc/adjtime` says `LOCAL` (an RTC kept in local time, as
+  Windows keeps it), and writes the time back to the RTC at shutdown.
+  `swclock` saves a timestamp in `/var/lib/swclock` at shutdown and, at
+  boot, moves the time forward to it if the clock is behind (a flat
+  battery, no RTC); it runs after `fstab` and `tmpfiles`. `hwclock` waits
+  for `swclock`, so at shutdown it writes the RTC first and `swclock`
+  saves no stale RTC offset. Two patches of ours fix upstream `swclock`:
+  a newer timestamp wins over the RTC plus a saved offset, and a
+  one-second difference is not saved as an offset.
 - `tmpfiles`: `sd-tmpfiles --create --remove --boot`.
 - `sysctl`: `/etc/sysctl.d`, including `kernel.poweroff_cmd = /bin/poweroff`.
 - `hostname`: the host name from `/etc/hostname` (exception E-1).
@@ -100,5 +114,5 @@ clean.
 
 ## Not here yet
 
-The clock, loopback networking, machine-id. Each is added when a
+Loopback networking, machine-id. Each is added when a
 later step needs it.
