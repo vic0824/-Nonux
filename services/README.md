@@ -81,8 +81,10 @@ not take the login prompt away (dinit reports the failure on the console).
 - `rng`: the kernel's random pool fed with the seed saved by the last
   boot or shutdown, and a new seed saved, in `/var/lib/seedrng`, by
   `dinit-chimera`'s compiled `seedrng` (D-32). After `fstab`, so that a
-  separate `/var` is mounted; it runs again at shutdown, before the
-  unmounts. Its messages: `dinitctl catlog rng`.
+  separate `/var` is mounted, and after `tmpfiles`, which makes
+  `/var/lib` there; it runs again at shutdown, before the unmounts. Its
+  messages are in `dinitctl catlog rng`; the console shows only that it
+  failed.
 - `tmpfiles`: `sd-tmpfiles --create --remove --boot`.
 - `sysctl`: `/etc/sysctl.d`, including `kernel.poweroff_cmd = /bin/poweroff`.
 - `hostname`: the host name from `/etc/hostname` (exception E-1).

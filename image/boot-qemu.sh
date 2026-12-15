@@ -203,8 +203,10 @@ sudo grep -q '^root:\$6\$' "$ROOT/etc/shadow" ||
 sudo mkdir -p "$ROOT/etc/modules-load.d"
 echo nlmon | sudo tee "$ROOT/etc/modules-load.d/nonux-check.conf" >/dev/null
 # a seed saved by an earlier boot: the rng service must feed it to the
-# kernel at the first boot (each boot then removes the seed it saved, so
-# that the next one proves the save at shutdown)
+# kernel at the first boot. The checked boots and the RAID setup boot then
+# remove the seed saved at start-up, so the boot after one of them is fed
+# only by the save at shutdown: the first storage boot proves it on every
+# run, also with DISKS=virtio alone
 sudo install -d -m 700 "$ROOT/var/lib/seedrng"
 sudo dd if=/dev/urandom of="$ROOT/var/lib/seedrng/seed.no-credit" bs=32 count=1 status=none
 sudo chmod 400 "$ROOT/var/lib/seedrng/seed.no-credit"
@@ -410,7 +412,7 @@ power_off() {
 }
 
 # The RAID array and the filesystem on it, as the running system sees them
-STORAGE_CMD="echo S:md=\$(grep -Ec '^md[0-9]* : active (\\(auto-read-only\\) )?raid1' /proc/mdstat) disks=\$(grep -o '\[[U_]*\]' /proc/mdstat | head -1) mnt=\$(grep -c ' /mnt ext4 rw' /proc/mounts) data=\$(cat /mnt/witness) mdraid=\$(dinitctl is-started mdraid >/dev/null && echo started || echo no) END\$((1 + 1))"
+STORAGE_CMD="echo S:md=\$(grep -Ec '^md[0-9]* : active (\\(auto-read-only\\) )?raid1' /proc/mdstat) disks=\$(grep -o '\[[U_]*\]' /proc/mdstat | head -1) mnt=\$(grep -c ' /mnt ext4 rw' /proc/mounts) data=\$(cat /mnt/witness) mdraid=\$(dinitctl is-started mdraid >/dev/null && echo started || echo no) seeded=\$(dinitctl catlog rng | grep -c '^Seeding ') END\$((1 + 1)); rm -f /var/lib/seedrng/seed.credit /var/lib/seedrng/seed.no-credit"
 
 # Boots, logs in, prints the state of the storage and powers off
 storage_boot() {
@@ -495,12 +497,12 @@ for d in $DISKS; do
         echo "   RAID 1 made from the running system"
         start_qemu
         login_root
-        send "yes | mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 /dev/disk/by-partlabel/nonux-raid-a /dev/disk/by-partlabel/nonux-raid-b && mkfs.ext4 -q -F -L nonux-data /dev/md0 && echo 'LABEL=nonux-data /mnt ext4 defaults 0 2' >> /etc/fstab && mount /mnt && echo nonux-data > /mnt/witness && echo SETUP-\$((2 + 3))"
+        send "yes | mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 /dev/disk/by-partlabel/nonux-raid-a /dev/disk/by-partlabel/nonux-raid-b && mkfs.ext4 -q -F -L nonux-data /dev/md0 && echo 'LABEL=nonux-data /mnt ext4 defaults 0 2' >> /etc/fstab && mount /mnt && echo nonux-data > /mnt/witness && rm -f /var/lib/seedrng/seed.credit /var/lib/seedrng/seed.no-credit && echo SETUP-\$((2 + 3))"
         wait_for "SETUP-5"
         power_off
         echo "   boot: udev assembles the array, fsck checks it"
         storage_boot
-        want="md=1 disks=[UU] mnt=1 data=nonux-data mdraid=started END2"
+        want="md=1 disks=[UU] mnt=1 data=nonux-data mdraid=started seeded=1 END2"
         [ "$res" = "$want" ] ||
             { cat "$WORK/out"; fail "unexpected state of the RAID array: $res (expected: $want)"; }
         # one disk of the array wiped: udev alone does not start an array
@@ -510,7 +512,7 @@ for d in $DISKS; do
         dd if=/dev/zero of="$IMG" bs=1M seek="$OFF" count=1 conv=notrunc status=none ||
             fail "could not wipe the second RAID partition"
         storage_boot
-        want="md=1 disks=[U_] mnt=1 data=nonux-data mdraid=started END2"
+        want="md=1 disks=[U_] mnt=1 data=nonux-data mdraid=started seeded=1 END2"
         [ "$res" = "$want" ] ||
             { cat "$WORK/out"; fail "unexpected state of the RAID array: $res (expected: $want)"; }
         fs_unmounted 1 || { cat "$WORK/out"; fail "the root was not unmounted cleanly"; }

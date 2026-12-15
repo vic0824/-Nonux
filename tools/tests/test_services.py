@@ -162,6 +162,8 @@ def test_random_seed_after_the_filesystems_without_blocking_the_boot():
     # and it is saved again at shutdown, before the unmounts
     rng = {(k, v) for k, _, v in _settings(DINIT_D / "rng")}
     assert ("depends-on", "fstab") in rng
+    # /var/lib on a new, empty /var comes from tmpfiles
+    assert ("waits-for", "tmpfiles") in rng
     assert ("command", "/lib/dinit-chimera/seedrng") in rng
     assert ("stop-command", "/lib/dinit-chimera/seedrng") in rng
     # the boot check reads its messages with dinitctl catlog
