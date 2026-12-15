@@ -18,7 +18,8 @@ by itself (D-31).
 ## Boot order
 
 ```
-pseudofs ─┬─ run ─┬─ udevd ── udev-trigger ── udev-settle ·· mdraid ·· storage.d
+pseudofs ─┬─ modules-early ·· modules ·· udevd, sysctl   (modules needs run; udevd waits for both)
+          ├─ run ─┬─ udevd ── udev-trigger ── udev-settle ·· mdraid ·· storage.d
           │       │  (fsck waits for udev-settle, mdraid and storage.d)
           │       └────────────────────────── fsck ── root-rw ─┬─ fstab ─────────────────┬─ system ── boot ── getty-tty1
           │                                                    │    └─ swap ·············┤                 └─ (getty-ttyS0)
@@ -37,6 +38,15 @@ away (dinit reports the failure on the console).
 - `pseudofs`: `/proc`, `/sys`, `/dev`, `/dev/pts`, `/dev/shm` and the
   other kernel filesystems, by `/lib/dinit-chimera/mnt prepare`.
 - `run`: `/run` as a tmpfs.
+- `modules-early` and `modules`: kernel modules loaded by name, with
+  `dinit-chimera`'s compiled `kmod` helper (D-32). `modules-early` loads
+  the modules behind device files that exist only once their module is
+  loaded (`/dev/fuse`, `/dev/net/tun`, `/dev/loop-control`; the kernel's
+  `modules.devname`); `modules` loads those listed in
+  `/etc/modules-load.d` (and `/run/modules-load.d`). `udevd` only waits
+  for them, so a module that fails to load does not stop the boot;
+  `sysctl` waits for `modules`, whose modules may add settings. The
+  helper reads only regular files there (a link is skipped).
 - `udevd`: udev's daemon (`/lib/udev/udevd --daemon`), with the rules of
   `/etc/udev/rules.d` (D-35): device links and permissions, and kernel
   modules for the devices found. `--daemon` returns only once its control
@@ -82,6 +92,5 @@ clean.
 
 ## Not here yet
 
-Modules from `/etc/modules-load.d`, the clock,
-the random seed, loopback networking, machine-id. Each is added when a
+The clock, the random seed, loopback networking, machine-id. Each is added when a
 later step needs it.

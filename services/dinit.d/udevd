@@ -3,8 +3,11 @@
 # /etc/udev/rules.d (D-35). Started with --daemon: udevd forks only once
 # its control socket listens, so udev-trigger cannot run before it is
 # ready (dinit has no readiness protocol udevd speaks). Not supervised.
+# The modules named at boot are loaded first; udevd only waits for them.
 type = scripted
 command = /lib/udev/udevd --daemon
 stop-command = /bin/udevadm control --exit
 depends-on: pseudofs
 depends-on: run
+waits-for: modules-early
+waits-for: modules

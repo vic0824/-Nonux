@@ -1,0 +1,7 @@
+# Kernel modules behind device files that exist only once their module is
+# loaded (/dev/fuse, /dev/net/tun, /dev/loop-control, ...): the kernel's
+# modules.devname list, loaded by dinit-chimera's compiled helper (D-32).
+# Before udevd, which waits for it.
+type = scripted
+command = /lib/dinit-chimera/kmod static-modules
+depends-on: pseudofs

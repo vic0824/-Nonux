@@ -1,4 +1,7 @@
-# Kernel settings from /etc/sysctl.d (D-18) and /etc/sysctl.conf.
+# Kernel settings from /etc/sysctl.d (D-18) and /etc/sysctl.conf. After
+# the modules named at boot, whose settings (such as br_netfilter's
+# net.bridge.*) exist only once they are loaded.
 type = scripted
 command = /lib/dinit-chimera/sysctl
 depends-on: pseudofs
+waits-for: modules

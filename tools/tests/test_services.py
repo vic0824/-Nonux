@@ -133,6 +133,30 @@ def test_filesystems_are_checked_before_the_root_is_writable():
     assert [p.name for p in (SERVICES / "storage.d").iterdir()] == [".keep"]
 
 
+def test_modules_load_before_udevd_without_blocking_it():
+    # modules named at boot (modules.devname, /etc/modules-load.d) are
+    # loaded before udevd starts, but a module that fails to load must not
+    # take the device manager, and so the boot, away
+    udevd = {(k, v) for k, _, v in _settings(DINIT_D / "udevd")}
+    for svc in ("modules-early", "modules"):
+        assert ("waits-for", svc) in udevd
+        assert ("depends-on", svc) not in udevd
+    modules = {(k, v) for k, _, v in _settings(DINIT_D / "modules")}
+    # /run/modules-load.d is read too
+    assert ("depends-on", "run") in modules
+    # settings of a module named at boot exist only once it is loaded
+    sysctl = {(k, v) for k, _, v in _settings(DINIT_D / "sysctl")}
+    assert ("waits-for", "modules") in sysctl
+    cmds = {
+        svc: {k: v for k, _, v in _settings(DINIT_D / svc)}["command"]
+        for svc in ("modules-early", "modules")
+    }
+    assert cmds == {
+        "modules-early": "/lib/dinit-chimera/kmod static-modules",
+        "modules": "/lib/dinit-chimera/kmod modules",
+    }
+
+
 def test_shell_scripts_are_listed_exceptions():
     listed = (SERVICES / "EXCEPTIONS.md").read_text()
     for p in _all_files():
