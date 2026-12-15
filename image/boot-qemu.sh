@@ -136,7 +136,7 @@ done
     fail "/bin/init is not a link to dinit"
 for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     lib/dinit-chimera/mnt lib/dinit-chimera/swap lib/dinit-chimera/kmod \
-    lib/dinit-chimera/seedrng \
+    lib/dinit-chimera/seedrng lib/dinit-chimera/hwclock lib/dinit-chimera/swclock \
     lib/nonux-services/fsck \
     bin/agetty bin/login bin/umount bin/fsck bin/fsck.ext4 bin/e2fsck \
     bin/modprobe \
@@ -276,6 +276,10 @@ CMDLINE="root=PARTUUID=$PARTUUID rootfstype=ext4 rootwait ro console=ttyS0 panic
 # with --check, only warnings and worse on the console: later kernel
 # messages would otherwise land in the middle of the shell's answers
 CHECK_CMDLINE="$CMDLINE loglevel=4"
+# the RTC of the next start_qemu (empty: the host's time); and the time
+# before any boot of this run, which the clock check compares with
+QEMU_RTC=
+RUN_START=$(date +%s)
 if [ -n "$INIT" ]; then CMDLINE="$CMDLINE rw init=$INIT"; fi
 
 # disk options for QEMU, and the device the root partition gets
@@ -380,7 +384,7 @@ start_qemu() {
     # shellcheck disable=SC2086
     qemu-system-x86_64 $ACCEL -m 1024 -smp 2 -display none -monitor none \
         -serial stdio -no-reboot -kernel "$WORK/vmlinuz" -append "$CHECK_CMDLINE" \
-        $DISK_OPTS < "$WORK/in" > "$WORK/out" 2>&1 &
+        $DISK_OPTS $QEMU_RTC < "$WORK/in" > "$WORK/out" 2>&1 &
     QPID=$!
     exec 3> "$WORK/in"
 }
@@ -516,6 +520,25 @@ for d in $DISKS; do
         [ "$res" = "$want" ] ||
             { cat "$WORK/out"; fail "unexpected state of the RAID array: $res (expected: $want)"; }
         fs_unmounted 1 || { cat "$WORK/out"; fail "the root was not unmounted cleanly"; }
+        # a flat clock battery: the RTC starts in 2005, and the kernel sets
+        # the time from it. swclock must move the time forward to the
+        # timestamp saved at the last shutdown (after this run started);
+        # hwclock, stopped, must write the system time back to the RTC.
+        # e2fsck takes a time before 2010 as a broken clock and checks no
+        # time stamps, so fsck is not upset by 2005
+        echo "   boot with the hardware clock in 2005: swclock must bring the time forward"
+        QEMU_RTC="-rtc base=2005-01-01T00:00:00"
+        start_qemu
+        QEMU_RTC=
+        login_root
+        send "echo C:rtc=\$(test \$(cat /sys/class/rtc/rtc0/since_epoch) -lt 1200000000 && echo 2005 || echo other) now=\$(test \$(date +%s) -ge $RUN_START && echo forward || echo behind) clocks=\$(dinitctl is-started hwclock >/dev/null && dinitctl is-started swclock >/dev/null && echo started || echo no) rtcwrite=\$(dinitctl stop hwclock >/dev/null && d=\$((\$(date +%s) - \$(cat /sys/class/rtc/rtc0/since_epoch))) && test \$d -ge -5 -a \$d -le 5 && echo yes || echo no) END\$((1 + 1))"
+        wait_for "END2"
+        res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*C:\(rtc=.*END2\).*/\1/p' | tail -1)"
+        echo "   $res"
+        power_off
+        want="rtc=2005 now=forward clocks=started rtcwrite=yes END2"
+        [ "$res" = "$want" ] ||
+            { cat "$WORK/out"; fail "unexpected state of the clock: $res (expected: $want)"; }
         # the check above must be able to fail: once, stop QEMU without a
         # power off while root is logged in, and expect a dirty root
         first=0

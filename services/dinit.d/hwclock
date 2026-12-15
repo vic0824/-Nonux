@@ -1,0 +1,11 @@
+# The hardware clock (RTC), by dinit-chimera's compiled hwclock (D-32).
+# The kernel has already set the time from it, as UTC (RTC_HCTOSYS); at
+# start the helper tells the kernel the time zone, and if /etc/adjtime
+# says LOCAL (an RTC kept in local time, as Windows keeps it) it corrects
+# the time; at shutdown it writes the system time back to the RTC, which
+# the kernel does by itself only while NTP keeps the clock in sync.
+# The system only waits for it.
+type = scripted
+command = /lib/dinit-chimera/hwclock start
+stop-command = /lib/dinit-chimera/hwclock stop
+depends-on: pseudofs
