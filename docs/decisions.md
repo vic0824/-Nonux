@@ -860,8 +860,9 @@ package that reads it without making it needs a fix of its own.
 **Decision.**
 1. No boot service makes `/etc/machine-id`.
 2. The first package that needs it makes it at install time, in its
-   trigger or post-install script, if it is missing or empty; dbus, in
-   phase 4, is the expected one.
+   trigger or post-install script, if it is missing, empty or holds
+   no valid identifier (Chimera writes "uninitialized"); dbus, in
+   phase 4, is the expected one (`dbus-uuidgen --ensure`).
 3. No image or package ships the file: copies of a disk image would share
    the same identifier. The boot check fails if the image has one, before
    and after its boots.
