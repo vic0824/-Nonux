@@ -114,5 +114,5 @@ clean.
 
 ## Not here yet
 
-Loopback networking, machine-id. Each is added when a
-later step needs it.
+Loopback networking, added when a later step needs it. `/etc/machine-id`
+is not made at boot: the first package that needs it makes it (D-37).

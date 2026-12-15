@@ -42,6 +42,7 @@ repeated here.
 | D-34 | Graphical desktop without PAM: which one, and how a session starts | open, later |
 | D-35 | udev in the base system; its rules and hwdb sources only in `/etc/udev` | taken |
 | D-36 | LVM out of the base image, an optional package; software RAID stays (revises D-20) | taken |
+| D-37 | `/etc/machine-id` made by the first package that needs it, never at boot or in the image | taken |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -836,6 +837,34 @@ of the step 4 work stops being used by default.
 - The device mapper's targets (`dm-snapshot`, `dm-raid`, `dm-thin-pool`,
   ...) stay kernel modules, loaded on demand, so that `apk add lvm2` can
   open LVM disks made by other systems.
+
+### D-37 — `/etc/machine-id` made by the package that needs it (16 December 2026)
+
+**Status:** taken by Vic on 16 December 2026, after a pros and cons
+analysis in the thread of phase 2 step 4.
+
+**Context.** `/etc/machine-id` is a random identifier, one per
+installation. dbus reads it, and so do Flatpak, some DHCP clients, loggers
+and `%m` in tmpfiles.d lines. Nothing in the base image reads it.
+Chimera makes it at every boot with a shell script (`machine-id.sh`):
+a random value in `/run`, bind-mounted over `/etc/machine-id` on the
+first boot or with a read-only root.
+
+**Pros of waiting for a package.** No new boot script or service (A-1)
+for a file nobody reads yet. dbus, its first user, can make it when it is
+installed (`dbus-uuidgen --ensure`), as on Alpine and Void.
+
+**Cons.** A program that expects the file finds none until then. A
+package that reads it without making it needs a fix of its own.
+
+**Decision.**
+1. No boot service makes `/etc/machine-id`.
+2. The first package that needs it makes it at install time, in its
+   trigger or post-install script, if it is missing or empty; dbus, in
+   phase 4, is the expected one.
+3. No image or package ships the file: copies of a disk image would share
+   the same identifier. The boot check fails if the image has one, before
+   and after its boots.
 
 ---
 
