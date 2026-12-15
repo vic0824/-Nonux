@@ -40,6 +40,20 @@ Agreed with Vic on 8 December 2026, one at a time:
      `/etc/modules-load.d` and expects it loaded, and expects the three
      device files. A name with no module is skipped silently by the
      helper (upstream's choice).
+   - **Random seed** (Vic, 15 December 2026): an `rng` service runs
+     `dinit-chimera`'s compiled `seedrng` after `fstab` (a separate
+     `/var` is mounted) and `tmpfiles` (`/var/lib` there), and again at
+     shutdown; the seed lives in
+     `/var/lib/seedrng`. `system` only waits for it: without a seed the
+     kernel still has RDRAND and its jitter entropy, ready within about
+     a second on x86_64. The boot check plants a seed in the image and
+     expects `rng` started, one "Seeding" line in `dinitctl catlog rng`
+     and a new seed saved. The checked boots and the RAID setup boot
+     then remove the seed saved at start-up, so the boot after one of
+     them proves the save at shutdown (the first storage boot does on
+     every run). A disk image copied after it
+     has booted carries the same saved seed; seedrng mixes in the time
+     and fresh kernel randomness before saving.
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 
