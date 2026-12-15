@@ -24,7 +24,7 @@ pseudofs ─┬─ modules-early ·· modules ·· udevd, sysctl   (modules need
           │       └────────────────────────── fsck ── root-rw ─┬─ fstab ─────────────────┬─ system ── boot ── getty-tty1
           │                                                    │    ├─ swap ·············┤                 └─ (getty-ttyS0)
           │                                                    │    ├─ rng ··············┤
-          │                                                    │    └─ swclock ··········┤   (swclock waits for tmpfiles, hwclock)
+          │                                                    │    └─ swclock ··········┤   (swclock waits for tmpfiles; hwclock for swclock)
           │                                                    └─ tmpfiles ·· hostname ··┤
           ├─ hwclock ····································································┤
           └─ sysctl ·····································································┘
@@ -94,8 +94,11 @@ seed or a missing hardware clock does not take the login prompt away (dinit repo
   Windows keeps it), and writes the time back to the RTC at shutdown.
   `swclock` saves a timestamp in `/var/lib/swclock` at shutdown and, at
   boot, moves the time forward to it if the clock is behind (a flat
-  battery, no RTC); it runs after `fstab` and `tmpfiles`, and at shutdown
-  before `hwclock`.
+  battery, no RTC); it runs after `fstab` and `tmpfiles`. `hwclock` waits
+  for `swclock`, so at shutdown it writes the RTC first and `swclock`
+  saves no stale RTC offset. Two patches of ours fix upstream `swclock`:
+  a newer timestamp wins over the RTC plus a saved offset, and a
+  one-second difference is not saved as an offset.
 - `tmpfiles`: `sd-tmpfiles --create --remove --boot`.
 - `sysctl`: `/etc/sysctl.d`, including `kernel.poweroff_cmd = /bin/poweroff`.
 - `hostname`: the host name from `/etc/hostname` (exception E-1).

@@ -1,12 +1,12 @@
 # The time never goes back across boots (a flat clock battery, a board
 # with no RTC): at shutdown dinit-chimera's compiled swclock (D-32) saves
 # a timestamp, and the RTC's offset from it, in /var/lib/swclock; at boot
-# it moves the time forward to them if the clock is behind. After fstab (a
-# separate /var), tmpfiles (/var/lib there) and hwclock; at shutdown it
-# runs before hwclock writes the RTC. The system only waits for it.
+# it moves the time forward to them if the clock is behind (patched: the
+# timestamp wins over a smaller RTC + offset). After fstab (a separate
+# /var) and tmpfiles (/var/lib there); at shutdown after hwclock has
+# written the RTC. The system only waits for it.
 type = scripted
 command = /lib/dinit-chimera/swclock start
 stop-command = /lib/dinit-chimera/swclock stop
 depends-on: fstab
 waits-for: tmpfiles
-waits-for: hwclock

@@ -4,8 +4,12 @@
 # says LOCAL (an RTC kept in local time, as Windows keeps it) it corrects
 # the time; at shutdown it writes the system time back to the RTC, which
 # the kernel does by itself only while NTP keeps the clock in sync.
+# It waits for swclock so that at shutdown it stops first: swclock then
+# finds the RTC just written and saves no offset from it (an offset left
+# from the RTC before this write would be added at every boot).
 # The system only waits for it.
 type = scripted
 command = /lib/dinit-chimera/hwclock start
 stop-command = /lib/dinit-chimera/hwclock stop
 depends-on: pseudofs
+waits-for: swclock

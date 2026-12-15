@@ -522,21 +522,30 @@ for d in $DISKS; do
         fs_unmounted 1 || { cat "$WORK/out"; fail "the root was not unmounted cleanly"; }
         # a flat clock battery: the RTC starts in 2005, and the kernel sets
         # the time from it. swclock must move the time forward to the
-        # timestamp saved at the last shutdown (after this run started);
+        # timestamp saved at the last shutdown (after this run started),
+        # also with an RTC offset saved by an earlier shutdown, which
+        # upstream swclock preferred (patch 0003 of dinit-chimera);
         # hwclock, stopped, must write the system time back to the RTC.
         # e2fsck takes a time before 2010 as a broken clock and checks no
         # time stamps, so fsck is not upset by 2005
         echo "   boot with the hardware clock in 2005: swclock must bring the time forward"
+        part_out 1
+        printf 3600 > "$WORK/offset"
+        printf 'rm /var/lib/swclock/offset\nwrite %s /var/lib/swclock/offset\n' "$WORK/offset" |
+            debugfs -w -f - "$WORK/part.img" >/dev/null 2>&1
+        [ "$(debugfs -R 'cat /var/lib/swclock/offset' "$WORK/part.img" 2>/dev/null)" = 3600 ] ||
+            fail "could not put an RTC offset in /var/lib/swclock (no timestamp saved there?)"
+        part_in 1
         QEMU_RTC="-rtc base=2005-01-01T00:00:00"
         start_qemu
         QEMU_RTC=
         login_root
-        send "echo C:rtc=\$(test \$(cat /sys/class/rtc/rtc0/since_epoch) -lt 1200000000 && echo 2005 || echo other) now=\$(test \$(date +%s) -ge $RUN_START && echo forward || echo behind) clocks=\$(dinitctl is-started hwclock >/dev/null && dinitctl is-started swclock >/dev/null && echo started || echo no) rtcwrite=\$(dinitctl stop hwclock >/dev/null && d=\$((\$(date +%s) - \$(cat /sys/class/rtc/rtc0/since_epoch))) && test \$d -ge -5 -a \$d -le 5 && echo yes || echo no) END\$((1 + 1))"
+        send "echo C:hctosys=\$(dmesg | grep -c 'setting system clock to 2005-') rtc=\$(test \$(cat /sys/class/rtc/rtc0/since_epoch) -lt 1200000000 && echo 2005 || echo other) now=\$(test \$(date +%s) -ge $RUN_START && echo forward || echo behind) clocks=\$(dinitctl is-started hwclock >/dev/null && dinitctl is-started swclock >/dev/null && echo started || echo no) rtcwrite=\$(dinitctl stop hwclock >/dev/null && d=\$((\$(date +%s) - \$(cat /sys/class/rtc/rtc0/since_epoch))) && test \$d -ge -5 -a \$d -le 5 && echo yes || echo no) END\$((1 + 1))"
         wait_for "END2"
-        res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*C:\(rtc=.*END2\).*/\1/p' | tail -1)"
+        res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*C:\(hctosys=.*END2\).*/\1/p' | tail -1)"
         echo "   $res"
         power_off
-        want="rtc=2005 now=forward clocks=started rtcwrite=yes END2"
+        want="hctosys=1 rtc=2005 now=forward clocks=started rtcwrite=yes END2"
         [ "$res" = "$want" ] ||
             { cat "$WORK/out"; fail "unexpected state of the clock: $res (expected: $want)"; }
         # the check above must be able to fail: once, stop QEMU without a

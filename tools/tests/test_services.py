@@ -176,7 +176,8 @@ def test_random_seed_after_the_filesystems_without_blocking_the_boot():
 def test_clock_services_without_blocking_the_boot():
     # hwclock writes the RTC at shutdown; swclock keeps its timestamp in
     # /var/lib/swclock (a separate /var, /var/lib from tmpfiles) and saves
-    # it before hwclock writes the RTC, whose offset it records
+    # it only after hwclock has written the RTC: an RTC offset saved
+    # before the write would be added again at every boot
     hw = {(k, v) for k, _, v in _settings(DINIT_D / "hwclock")}
     assert ("command", "/lib/dinit-chimera/hwclock start") in hw
     assert ("stop-command", "/lib/dinit-chimera/hwclock stop") in hw
@@ -185,7 +186,9 @@ def test_clock_services_without_blocking_the_boot():
     assert ("stop-command", "/lib/dinit-chimera/swclock stop") in sw
     assert ("depends-on", "fstab") in sw
     assert ("waits-for", "tmpfiles") in sw
-    assert ("waits-for", "hwclock") in sw
+    # a dependent stops before what it waits for
+    assert ("waits-for", "swclock") in hw
+    assert ("waits-for", "hwclock") not in sw
     system = {(k, v) for k, _, v in _settings(DINIT_D / "system")}
     for svc in ("hwclock", "swclock"):
         assert ("waits-for", svc) in system

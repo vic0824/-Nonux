@@ -63,10 +63,18 @@ Agreed with Vic on 8 December 2026, one at a time:
      the RTC at shutdown; `swclock` keeps the time from going back across
      boots with a timestamp in `/var/lib/swclock`. Local time needs time
      zone data, which the image does not have yet: until then it means
-     UTC. The boot check starts QEMU once with the RTC in 2005 and expects
-     the time brought forward by `swclock`, both services started, and
-     the RTC written when `hwclock` is stopped (e2fsck takes a time before
-     2010 as a broken clock and checks no time stamps).
+     UTC. The review (D-26) found that upstream `swclock` trusts a saved
+     RTC offset over its timestamp, so after a flat battery the clock
+     stayed years behind, and that the offset, saved before `hwclock`
+     wrote the RTC, made the clock gain up to a second at every boot. Two
+     patches (proposable upstream) make the newer of the two win and
+     ignore a one-second difference, and `hwclock` now stops before
+     `swclock`. The boot check puts an offset in `/var/lib/swclock`,
+     starts QEMU once with the RTC in 2005 and expects the kernel to have
+     set 2005 from it, the time brought forward by `swclock`, both
+     services started, and the RTC written when `hwclock` is stopped
+     (e2fsck takes a time before 2010 as a broken clock and checks no
+     time stamps).
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 
