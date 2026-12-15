@@ -136,6 +136,7 @@ done
     fail "/bin/init is not a link to dinit"
 for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     lib/dinit-chimera/mnt lib/dinit-chimera/swap lib/dinit-chimera/kmod \
+    lib/dinit-chimera/seedrng \
     lib/nonux-services/fsck \
     bin/agetty bin/login bin/umount bin/fsck bin/fsck.ext4 bin/e2fsck \
     bin/modprobe \
@@ -201,6 +202,12 @@ sudo grep -q '^root:\$6\$' "$ROOT/etc/shadow" ||
 # the netlink monitor): the modules service must load it at boot
 sudo mkdir -p "$ROOT/etc/modules-load.d"
 echo nlmon | sudo tee "$ROOT/etc/modules-load.d/nonux-check.conf" >/dev/null
+# a seed saved by an earlier boot: the rng service must feed it to the
+# kernel at the first boot (each boot then removes the seed it saved, so
+# that the next one proves the save at shutdown)
+sudo install -d -m 700 "$ROOT/var/lib/seedrng"
+sudo dd if=/dev/urandom of="$ROOT/var/lib/seedrng/seed.no-credit" bs=32 count=1 status=none
+sudo chmod 400 "$ROOT/var/lib/seedrng/seed.no-credit"
 
 echo "== 2. Disk image: GPT with the root, /home and swap: $IMG"
 # 1 MiB of GPT and alignment before the partitions, 33 sectors after them
@@ -456,14 +463,14 @@ for d in $DISKS; do
     login_root
     # one line: the shell may read it before all of it has arrived
     # PID 1's program: its comm is "init", the name the kernel ran
-    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) modsvc=\$(dinitctl is-started modules-early >/dev/null && dinitctl is-started modules >/dev/null && echo started || echo no) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) user=\$(id -un) END\$((1 + 1))"
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) modsvc=\$(dinitctl is-started modules-early >/dev/null && dinitctl is-started modules >/dev/null && echo started || echo no) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) rng=\$(dinitctl is-started rng >/dev/null && echo started || echo no) seeded=\$(dinitctl catlog rng | grep -c '^Seeding ') seed=\$(test -s /var/lib/seedrng/seed.credit -o -s /var/lib/seedrng/seed.no-credit && echo saved || echo none) user=\$(id -un) END\$((1 + 1)); rm -f /var/lib/seedrng/seed.credit /var/lib/seedrng/seed.no-credit"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
     power_off
     want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes devnodes=yes nlmon=1 rw=w run=1 host=nonux"
     want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 data=$want_data modsvc=started udevd=started"
-    want="$want bypartuuid=$DEV system=started user=root END2"
+    want="$want bypartuuid=$DEV system=started rng=started seeded=1 seed=saved user=root END2"
     [ "$res" = "$want" ] ||
         { cat "$WORK/out"; fail "unexpected answer from the shell: $res (expected: $want)"; }
     # dinit stops the services and runs umount -a -r: the root must have

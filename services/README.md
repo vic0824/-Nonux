@@ -22,7 +22,8 @@ pseudofs ─┬─ modules-early ·· modules ·· udevd, sysctl   (modules need
           ├─ run ─┬─ udevd ── udev-trigger ── udev-settle ·· mdraid ·· storage.d
           │       │  (fsck waits for udev-settle, mdraid and storage.d)
           │       └────────────────────────── fsck ── root-rw ─┬─ fstab ─────────────────┬─ system ── boot ── getty-tty1
-          │                                                    │    └─ swap ·············┤                 └─ (getty-ttyS0)
+          │                                                    │    ├─ swap ·············┤                 └─ (getty-ttyS0)
+          │                                                    │    └─ rng ··············┤
           │                                                    └─ tmpfiles ·· hostname ··┤
           └─ sysctl ·····································································┘
 ```
@@ -30,10 +31,10 @@ pseudofs ─┬─ modules-early ·· modules ·· udevd, sysctl   (modules need
 A solid line is `depends-on` (the service needs the other one started), a
 dotted one `waits-for` (it waits for the other one to start or fail).
 `system` needs the mounts, the writable root and the filesystems of
-`/etc/fstab`; it only waits for `swap`, `tmpfiles`, `sysctl` and
-`hostname`, so that a bad swap line, a bad line in `/etc/sysctl.d` or
-`/etc/tmpfiles.d` or a bad host name does not take the login prompt
-away (dinit reports the failure on the console).
+`/etc/fstab`; it only waits for `swap`, `tmpfiles`, `sysctl`,
+`hostname` and `rng`, so that a bad swap line, a bad line in
+`/etc/sysctl.d` or `/etc/tmpfiles.d`, a bad host name or a lost seed does
+not take the login prompt away (dinit reports the failure on the console).
 
 - `pseudofs`: `/proc`, `/sys`, `/dev`, `/dev/pts`, `/dev/shm` and the
   other kernel filesystems, by `/lib/dinit-chimera/mnt prepare`.
@@ -77,6 +78,11 @@ away (dinit reports the failure on the console).
   except network ones (unmounted by dinit's `umount -a -r` at shutdown).
 - `swap`: the swap devices of `/etc/fstab` turned on, by `dinit-chimera`'s
   `swap` helper (dinit runs `swapoff -a` at shutdown).
+- `rng`: the kernel's random pool fed with the seed saved by the last
+  boot or shutdown, and a new seed saved, in `/var/lib/seedrng`, by
+  `dinit-chimera`'s compiled `seedrng` (D-32). After `fstab`, so that a
+  separate `/var` is mounted; it runs again at shutdown, before the
+  unmounts. Its messages: `dinitctl catlog rng`.
 - `tmpfiles`: `sd-tmpfiles --create --remove --boot`.
 - `sysctl`: `/etc/sysctl.d`, including `kernel.poweroff_cmd = /bin/poweroff`.
 - `hostname`: the host name from `/etc/hostname` (exception E-1).
@@ -92,5 +98,5 @@ clean.
 
 ## Not here yet
 
-The clock, the random seed, loopback networking, machine-id. Each is added when a
+The clock, loopback networking, machine-id. Each is added when a
 later step needs it.

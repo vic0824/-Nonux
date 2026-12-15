@@ -1,0 +1,12 @@
+# The kernel's random pool fed with the seed saved at the last boot or
+# shutdown, and a new seed saved for the next one, in /var/lib/seedrng, by
+# dinit-chimera's compiled seedrng (D-32). After the filesystems of
+# /etc/fstab, so that a separate /var is mounted; run again at shutdown,
+# before they are unmounted. The system only waits for it: without a seed
+# the kernel still has the CPU's random numbers and its own jitter.
+# Its messages are kept for "dinitctl catlog rng".
+type = scripted
+command = /lib/dinit-chimera/seedrng
+stop-command = /lib/dinit-chimera/seedrng
+log-type = buffer
+depends-on: fstab

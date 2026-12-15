@@ -157,6 +157,20 @@ def test_modules_load_before_udevd_without_blocking_it():
     }
 
 
+def test_random_seed_after_the_filesystems_without_blocking_the_boot():
+    # the seed lives in /var/lib/seedrng: /var may be its own filesystem,
+    # and it is saved again at shutdown, before the unmounts
+    rng = {(k, v) for k, _, v in _settings(DINIT_D / "rng")}
+    assert ("depends-on", "fstab") in rng
+    assert ("command", "/lib/dinit-chimera/seedrng") in rng
+    assert ("stop-command", "/lib/dinit-chimera/seedrng") in rng
+    # the boot check reads its messages with dinitctl catlog
+    assert ("log-type", "buffer") in rng
+    system = {(k, v) for k, _, v in _settings(DINIT_D / "system")}
+    assert ("waits-for", "rng") in system
+    assert ("depends-on", "rng") not in system
+
+
 def test_shell_scripts_are_listed_exceptions():
     listed = (SERVICES / "EXCEPTIONS.md").read_text()
     for p in _all_files():
