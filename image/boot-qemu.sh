@@ -149,6 +149,15 @@ for f in etc/dinit.d/boot etc/dinit.d/boot.d/getty-tty1 etc/dinit/environment \
     t=$(readlink "$ROOT/$f" || :)
     case $t in /*) [ -e "$ROOT$t" ] || fail "/$f points to $t, missing in the root" ;; esac
 done
+# The system names itself Nonux, in one real file only in /etc (no /lib
+# copy behind a link, as for D-18 and H-8)
+[ -f "$ROOT/etc/os-release" ] && [ ! -L "$ROOT/etc/os-release" ] ||
+    fail "/etc/os-release missing or a link"
+grep -qx 'ID="nonux"' "$ROOT/etc/os-release" ||
+    fail "/etc/os-release does not say ID=\"nonux\""
+for f in lib/os-release lib/chimera-release; do
+    [ ! -e "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ] || fail "/$f exists: os-release belongs only in /etc"
+done
 # LVM is an optional package, not part of the base image (D-36): neither
 # its packages nor its files
 for p in lvm2 lvm2-dm lvm2-dinit libaio; do
@@ -473,16 +482,19 @@ for d in $DISKS; do
     login_root
     # one line: the shell may read it before all of it has arrived
     # PID 1's program: its comm is "init", the name the kernel ran
-    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) modsvc=\$(dinitctl is-started modules-early >/dev/null && dinitctl is-started modules >/dev/null && echo started || echo no) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) rng=\$(dinitctl is-started rng >/dev/null && echo started || echo no) seeded=\$(dinitctl catlog rng | grep -c '^Seeding ') seed=\$(test -s /var/lib/seedrng/seed.credit -o -s /var/lib/seedrng/seed.no-credit && echo saved || echo none) lo=\$(test \$((\$(cat /sys/class/net/lo/flags) & 1)) = 1 && echo up || echo down) lo4=\$(grep -q '^ *|-- 127.0.0.1\$' /proc/net/fib_trie && echo yes || echo no) lo6=\$(grep -q '^0*1 .* lo\$' /proc/net/if_inet6 && echo yes || echo no) machineid=\$(test -e /etc/machine-id -o -L /etc/machine-id && echo yes || echo no) user=\$(id -un) END\$((1 + 1)); rm -f /var/lib/seedrng/seed.credit /var/lib/seedrng/seed.no-credit"
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) modsvc=\$(dinitctl is-started modules-early >/dev/null && dinitctl is-started modules >/dev/null && echo started || echo no) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) rng=\$(dinitctl is-started rng >/dev/null && echo started || echo no) seeded=\$(dinitctl catlog rng | grep -c '^Seeding ') seed=\$(test -s /var/lib/seedrng/seed.credit -o -s /var/lib/seedrng/seed.no-credit && echo saved || echo none) lo=\$(test \$((\$(cat /sys/class/net/lo/flags) & 1)) = 1 && echo up || echo down) lo4=\$(grep -q '^ *|-- 127.0.0.1\$' /proc/net/fib_trie && echo yes || echo no) lo6=\$(grep -q '^0*1 .* lo\$' /proc/net/if_inet6 && echo yes || echo no) machineid=\$(test -e /etc/machine-id -o -L /etc/machine-id && echo yes || echo no) os=\$(. /etc/os-release && echo \$ID) user=\$(id -un) END\$((1 + 1)); rm -f /var/lib/seedrng/seed.credit /var/lib/seedrng/seed.no-credit"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
     power_off
     want="init=/bin/dinit kver=$KVER usr=no root=$DEV mods=yes devnodes=yes nlmon=1 rw=w run=1 host=nonux"
     want="$want poweroff=/bin/poweroff wtmp=yes home=1 swap=1 data=$want_data modsvc=started udevd=started"
-    want="$want bypartuuid=$DEV system=started rng=started seeded=1 seed=saved lo=up lo4=yes lo6=yes machineid=no user=root END2"
+    want="$want bypartuuid=$DEV system=started rng=started seeded=1 seed=saved lo=up lo4=yes lo6=yes machineid=no os=nonux user=root END2"
     [ "$res" = "$want" ] ||
         { cat "$WORK/out"; fail "unexpected answer from the shell: $res (expected: $want)"; }
+    # agetty showed the login banner, /etc/issue from base-files
+    grep -qF "Nonux $KVER (nonux)" "$WORK/out" ||
+        { cat "$WORK/out"; fail "no Nonux login banner before the login prompt"; }
     # dinit stops the services and runs umount -a -r: the root must have
     # been left clean, with no journal to replay at the next boot
     # fsck checked the root (read-only, pass 1) and /home at boot
