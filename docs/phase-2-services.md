@@ -246,7 +246,8 @@ Fixes the runs needed on GitHub, none of them in Nonux's own code paths:
   boot service makes machine-id, the package that needs it does (D-37).
 - `/sbin/reboot` and `/sbin/request-key` in the kernel (see
   `phase-2-boot.md`): still open.
-- `/etc/os-release` still says Chimera (base-files).
+- `/etc/os-release` still says Chimera (base-files). Update, 16 December
+  2026: it says Nonux, one file only in `/etc` (D-38).
 - `useradd`'s `/usr/etc/skel` and `/sbin/nologin` strings: unused by the
   boot, to fix when those programs matter.
 - shadow's `PREVENT_NO_AUTH` does not catch an empty password in

@@ -43,6 +43,7 @@ repeated here.
 | D-35 | udev in the base system; its rules and hwdb sources only in `/etc/udev` | taken |
 | D-36 | LVM out of the base image, an optional package; software RAID stays (revises D-20) | taken |
 | D-37 | `/etc/machine-id` made by the first package that needs it, never at boot or in the image | taken |
+| D-38 | `/etc/os-release` names Nonux (`ID_LIKE=chimera`), one real file only in `/etc`, no `/lib` copy | taken |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -866,6 +867,42 @@ package that reads it without making it needs a fix of its own.
 3. No image or package ships the file: copies of a disk image would share
    the same identifier. The boot check fails if the image has one, before
    and after its boots.
+
+### D-38 — `/etc/os-release` names Nonux, one file only in `/etc` (16 December 2026)
+
+**Status:** taken by Vic on 16 December 2026, after a pros and cons
+analysis in the thread of phase 2 step 4.
+
+**Context.** base-files still named Chimera in `os-release`, the login
+banner (`/etc/issue`) and `lsb_release`. Chimera ships `os-release` and
+`chimera-release` in `/usr/lib` (for Nonux, `/lib`) and links them from
+`/etc` with tmpfiles.d lines run at boot: the "default in `/lib`,
+override in `/etc`" pattern that D-18 and H-8 reject for other files.
+cmake's `GNUInstallDirs` (Chimera's patch) reads `/etc/chimera-release`
+to install libraries in `lib` instead of `lib64`.
+
+**Pros of one file in `/etc`.** One place, as for every other default;
+nothing is made at boot; the image has the file before its first boot.
+The `/lib/os-release` fallbacks patched into agetty, sd-tools and
+util-linux just find nothing, which they already handle.
+
+**Cons.** `/etc/os-release` is a file apk tracks in `/etc`: if someone
+edits it, upgrades leave an `.apk-new` beside it and the old text stays.
+`os-release(5)` expects a vendor copy in `/usr/lib`; a tool that reads
+only that path finds nothing on Nonux (none known in the image).
+
+**Decision.**
+1. `/etc/os-release`: `NAME`, `PRETTY_NAME` "Nonux", `ID=nonux`,
+   `ID_LIKE=chimera` (tools that know Chimera treat Nonux as kin),
+   `HOME_URL` the -Nonux repository. The login banner and `lsb_release`
+   say Nonux too.
+2. `os-release` and `chimera-release` are real files only in `/etc`, with
+   no copy in `/lib` and no tmpfiles.d link. `chimera-release` stays for
+   cmake: without it cmake on Nonux would pick `/lib64`, which is
+   forbidden.
+3. The boot check fails if `/etc/os-release` is missing, a link, or does
+   not say `ID="nonux"`, if `/lib/os-release` or `/lib/chimera-release`
+   exists, or if the login banner does not name Nonux.
 
 ---
 
