@@ -890,6 +890,12 @@ util-linux just find nothing, which they already handle.
 edits it, upgrades leave an `.apk-new` beside it and the old text stays.
 `os-release(5)` expects a vendor copy in `/usr/lib`; a tool that reads
 only that path finds nothing on Nonux (none known in the image).
+An installed system upgraded from base-files r1 keeps the two `/etc`
+links that tmpfiles made, now dangling (apk leaves its files as
+`.apk-new`), and cmake would then pick `lib64`. No Nonux system is
+installed yet: images are built fresh, and the base-files of Chimera has
+no pre- or post-upgrade scripts to clean this up. On such a system,
+remove the two links and rename the `.apk-new` files.
 
 **Decision.**
 1. `/etc/os-release`: `NAME`, `PRETTY_NAME` "Nonux", `ID=nonux`,
