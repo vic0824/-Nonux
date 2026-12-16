@@ -26,6 +26,7 @@ pseudofs ─┬─ modules-early ·· modules ·· udevd, sysctl   (modules need
           │                                                    │    ├─ rng ··············┤
           │                                                    │    └─ swclock ··········┤   (swclock waits for tmpfiles; hwclock for swclock)
           │                                                    └─ tmpfiles ·· hostname ··┤
+          ├─ loopback ···································································┤
           ├─ hwclock ····································································┤
           └─ sysctl ·····································································┘
 ```
@@ -34,9 +35,10 @@ A solid line is `depends-on` (the service needs the other one started), a
 dotted one `waits-for` (it waits for the other one to start or fail).
 `system` needs the mounts, the writable root and the filesystems of
 `/etc/fstab`; it only waits for `swap`, `tmpfiles`, `sysctl`,
-`hostname`, `rng`, `hwclock` and `swclock`, so that a bad swap line, a
-bad line in `/etc/sysctl.d` or `/etc/tmpfiles.d`, a bad host name, a lost
-seed or a missing hardware clock does not take the login prompt away (dinit reports the failure on the console).
+`hostname`, `rng`, `hwclock`, `swclock` and `loopback`, so that a bad
+swap line, a bad line in `/etc/sysctl.d` or `/etc/tmpfiles.d`, a bad host
+name, a lost seed, a missing hardware clock or no `lo` does not take the
+login prompt away (dinit reports the failure on the console).
 
 - `pseudofs`: `/proc`, `/sys`, `/dev`, `/dev/pts`, `/dev/shm` and the
   other kernel filesystems, by `/lib/dinit-chimera/mnt prepare`.
@@ -99,6 +101,9 @@ seed or a missing hardware clock does not take the login prompt away (dinit repo
   saves no stale RTC offset. Two patches of ours fix upstream `swclock`:
   a newer timestamp wins over the RTC plus a saved offset, and a
   one-second difference is not saved as an offset.
+- `loopback`: the `lo` interface up, by `dinit-chimera`'s compiled `lo`
+  helper (D-32); the kernel gives it 127.0.0.1 and ::1, which
+  `/etc/hosts` (base-files) names `localhost`.
 - `tmpfiles`: `sd-tmpfiles --create --remove --boot`.
 - `sysctl`: `/etc/sysctl.d`, including `kernel.poweroff_cmd = /bin/poweroff`.
 - `hostname`: the host name from `/etc/hostname` (exception E-1).
@@ -114,5 +119,5 @@ clean.
 
 ## Not here yet
 
-Loopback networking, added when a later step needs it. `/etc/machine-id`
-is not made at boot: the first package that needs it makes it (D-37).
+`/etc/machine-id` is not made at boot: the first package that needs it
+makes it (D-37). Networking beyond loopback comes in phase 4.

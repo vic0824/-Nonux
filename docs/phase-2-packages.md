@@ -79,6 +79,12 @@ Agreed with Vic on 8 December 2026, one at a time:
      first package that reads `/etc/machine-id` makes it when it is
      installed (dbus, in phase 4). The boot check fails if the image has
      the file, before the boots and on each of them.
+   - **Loopback** (Vic, 16 December 2026): a `loopback` service with
+     `dinit-chimera`'s compiled `lo` helper, which only sets `lo` up; the
+     kernel adds 127.0.0.1 and ::1. `system` only waits for it. The boot
+     check expects `lo` up with both addresses (the image has no `ping`
+     or `ip`: it reads `/sys/class/net/lo/flags`, `/proc/net/fib_trie`
+     and `/proc/net/if_inet6`).
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 
