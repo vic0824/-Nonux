@@ -1,9 +1,9 @@
 # The system is up: filesystems mounted and the root writable (without
 # them nothing works: depends-on), then the files of tmpfiles.d, the sysctl
-# settings, the host name, the random seed and the clock. These only
-# wait: a bad line in /etc/sysctl.d or /etc/tmpfiles.d, a bad host name,
-# an unreadable seed or a missing RTC must not take the login prompt away
-# (dinit logs the failure on the console).
+# settings, the host name, the random seed, the clock and loopback. These
+# only wait: a bad line in /etc/sysctl.d or /etc/tmpfiles.d, a bad host
+# name, an unreadable seed, a missing RTC or no lo must not take the
+# login prompt away (dinit logs the failure on the console).
 type = internal
 depends-on: pseudofs
 depends-on: run
@@ -16,3 +16,4 @@ waits-for: hostname
 waits-for: rng
 waits-for: hwclock
 waits-for: swclock
+waits-for: loopback

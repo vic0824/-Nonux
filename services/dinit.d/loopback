@@ -1,0 +1,7 @@
+# The loopback interface up, by dinit-chimera's compiled lo helper (D-32):
+# the kernel then gives it 127.0.0.1 and ::1, which /etc/hosts names
+# localhost. Many programs use localhost without a network. The system
+# only waits for it.
+type = scripted
+command = /lib/dinit-chimera/lo
+depends-on: pseudofs

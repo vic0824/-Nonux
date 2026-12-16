@@ -195,6 +195,14 @@ def test_clock_services_without_blocking_the_boot():
         assert ("depends-on", svc) not in system
 
 
+def test_loopback_without_blocking_the_boot():
+    lo = {(k, v) for k, _, v in _settings(DINIT_D / "loopback")}
+    assert ("command", "/lib/dinit-chimera/lo") in lo
+    system = {(k, v) for k, _, v in _settings(DINIT_D / "system")}
+    assert ("waits-for", "loopback") in system
+    assert ("depends-on", "loopback") not in system
+
+
 def test_shell_scripts_are_listed_exceptions():
     listed = (SERVICES / "EXCEPTIONS.md").read_text()
     for p in _all_files():
