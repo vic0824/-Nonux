@@ -242,7 +242,8 @@ Fixes the runs needed on GitHub, none of them in Nonux's own code paths:
   real-logic scripts).
 - `/etc/fstab` mounts, swap, modules from `/etc/modules-load.d`, udev, the
   clock, the random seed, loopback networking, machine-id: added when a step
-  needs them (step 4 brings LVM and RAID).
+  needs them (step 4 brings LVM and RAID). Update, 16 December 2026: no
+  boot service makes machine-id, the package that needs it does (D-37).
 - `/sbin/reboot` and `/sbin/request-key` in the kernel (see
   `phase-2-boot.md`): still open.
 - `/etc/os-release` still says Chimera (base-files).

@@ -75,6 +75,10 @@ Agreed with Vic on 8 December 2026, one at a time:
      services started, and the RTC written when `hwclock` is stopped
      (e2fsck takes a time before 2010 as a broken clock and checks no
      time stamps).
+   - **machine-id** (Vic, 16 December 2026, D-37): no boot service. The
+     first package that reads `/etc/machine-id` makes it when it is
+     installed (dbus, in phase 4). The boot check fails if the image has
+     the file, before the boots and on each of them.
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 
