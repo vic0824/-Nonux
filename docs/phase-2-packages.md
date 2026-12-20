@@ -26,8 +26,8 @@ Agreed with Vic on 8 December 2026, one at a time:
 3. **RAID and LVM** (D-20): `mdadm` and `lvm2`, with our own activation
    services.
 4. **Leftovers:** modules from `/etc/modules-load.d`, the random seed, the
-   clock, machine-id, loopback networking, `/etc/os-release` (it still
-   says Chimera) and a check for empty passwords. Taken one point at a
+   clock, machine-id, loopback networking, `/etc/os-release` (it said
+   Chimera) and a check for empty passwords. Taken one point at a
    time with Vic, each with its pros and cons:
    - **Kernel modules by name** (Vic, 14 December 2026): two services,
      with `dinit-chimera`'s compiled `kmod` helper and no script.
@@ -85,6 +85,13 @@ Agreed with Vic on 8 December 2026, one at a time:
      check expects `lo` up with both addresses (the image has no `ping`
      or `ip`: it reads `/sys/class/net/lo/flags`, `/proc/net/fib_trie`
      and `/proc/net/if_inet6`).
+   - **os-release** (Vic, 16 December 2026, D-38): base-files names Nonux
+     in `/etc/os-release` (`ID=nonux`, `ID_LIKE=chimera`), the login
+     banner and `lsb_release`. `os-release` and `chimera-release` (kept
+     for cmake's `lib` instead of `lib64`) are real files only in `/etc`,
+     with no `/lib` copy and no boot link. The boot check reads `ID`
+     from the running system and expects the banner before the login
+     prompt.
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 

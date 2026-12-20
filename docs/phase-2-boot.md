@@ -131,7 +131,8 @@ hello from 6.18.62-0-nonux as pid 1
   replays the ext4 journal ("recovery complete"). `mount` (util-linux) is
   not in the root yet. Both are step 3 (dinit and our services).
 - `/etc/os-release` still says `NAME="Chimera"` (base-files): to change
-  when Nonux has a name in the package, not part of this step.
+  when Nonux has a name in the package, not part of this step. Update,
+  16 December 2026: it says Nonux (D-38).
 - apk-tools is left out in the cloud (its source cannot be fetched); the
   laptop run below includes it.
 
