@@ -175,8 +175,9 @@ opens, linked from the README.
 - Cons: GitHub runners are noisy (ranges, not milliseconds); "the same
   functions" in Chimera is a judgement that must be written down; a bot PR
   per run is noise, so only when a number leaves its range.
-- Open question: Chimera with its initramfs (as users get it) or booted the
-  way Nonux boots (fairer on time, less real)?
+**Decision (Vic, 21 December 2026): Chimera as users get it**, with its own
+kernel, initramfs and services; the initramfs Nonux drops (D-22) is part
+of the difference being measured.
 
 ### Point 6 — A build root without `/usr`
 
