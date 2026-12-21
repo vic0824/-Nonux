@@ -27,7 +27,7 @@ Agreed with Vic on 8 December 2026, one at a time:
    services.
 4. **Leftovers:** modules from `/etc/modules-load.d`, the random seed, the
    clock, machine-id, loopback networking, `/etc/os-release` (it said
-   Chimera) and a check for empty passwords. Taken one point at a
+   Chimera) and empty passwords. Taken one point at a
    time with Vic, each with its pros and cons:
    - **Kernel modules by name** (Vic, 14 December 2026): two services,
      with `dinit-chimera`'s compiled `kmod` helper and no script.
@@ -92,6 +92,17 @@ Agreed with Vic on 8 December 2026, one at a time:
      with no `/lib` copy and no boot link. The boot check reads `ID`
      from the running system and expects the banner before the login
      prompt.
+   - **Empty passwords** (Vic, 21 December 2026): shadow's `login` checked
+     `PREVENT_NO_AUTH` against the `x` of `/etc/passwd`, before reading
+     `/etc/shadow`, so root with an empty password logged in (still so
+     upstream on 18 December 2026). Patch 0004 reads the shadow password
+     first. The image check fails on any account with an empty password
+     field in `/etc/passwd` or `/etc/shadow`, and one last boot adds a
+     second uid 0 account, `toor`, with root's password, runs `passwd -d
+     root` and logs out. `login` must show its decoy password prompt
+     (it hides that an account has no password; with the bug a shell
+     starts at once) and then "Login incorrect"; `toor` then logs in,
+     puts root's password back and is removed.
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 
