@@ -155,6 +155,10 @@ jobs:
           SKIP_ALPINE: ${{ steps.alpine.outputs.skip }}
         run: |
           cd cports
+          # a failure does not stop the others: their build dependencies come
+          # from Chimera's repository (D-27), and after a sync one run should
+          # list everything that broke
+          failed=
           for p in base-files base-shells musl zlib-ng-compat zstd ncurses \
               libedit xz bzip2 attr acl libxo libcap openssl4 debianutils \
               sd-tools chimerautils ca-certificates apk-tools \
@@ -167,10 +171,14 @@ jobs:
             # under load (also seen in the cloud); a second failure is real
             ./cbuild -r packages-nonux pkg "main/$p" || {
               echo "::warning::$p failed once, building it again"
-              ./cbuild -r packages-nonux pkg "main/$p"
+              ./cbuild -r packages-nonux pkg "main/$p" || failed="$failed $p"
             }
             echo "::endgroup::"
           done
+          if [ -n "$failed" ]; then
+            echo "::error::packages that did not build:$failed"
+            exit 1
+          fi
           mkdir -p ../out
           cp packages-nonux/main/x86_64/*.apk ../out/
 
