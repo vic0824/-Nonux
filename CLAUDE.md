@@ -2,7 +2,7 @@
 
 Linux distribution derived from Chimera, without `/usr` and with a single
 directory for each type of file. Work plan: `docs/phase-0-plan.md`;
-phase 2 order: `docs/phase-2-plan.md`; phase 3 (draft):
+phase 2 order: `docs/phase-2-plan.md`; phase 3:
 `docs/phase-3-plan.md`.
 
 ## Layout: non-negotiable rules

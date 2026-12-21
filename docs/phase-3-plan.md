@@ -1,7 +1,7 @@
 # Phase 3 — Plan: prove there is no `/usr`, automatically
 
-Status: **draft**, 21 December 2026. Each point below is proposed and is
-decided by Vic one at a time; the decisions are written back here.
+Status: **decided**, 21 December 2026. Each point was proposed and decided
+by Vic one at a time; the decisions are written under each point.
 
 Phase 2 ended on 21 December 2026: the image boots to a login on six disk
 types with our own services, checked by hand on Vic's laptop and by
@@ -198,6 +198,11 @@ and `/include` as system directories.
   with points 1–5 (the image is fully audited and measured, while built by
   Chimera's tools).
 
+**Decision (Vic, 21 December 2026): its own phase, after phase 4.** Phase 3
+closes with points 1–5. Until then the build root stays Chimera's, and the
+rule "build root without Nonux packages", D-27 and D-28 stay as they are.
+Nothing the build root contains is installed on Nonux.
+
 ## Done when
 
 - The Boot workflow fails when anything in the boot, the login or the smoke
@@ -206,11 +211,13 @@ and `/include` as system directories.
   it finds are fixed or listed with a reason.
 - `docs/measurements.md` has Nonux's and Chimera's numbers, produced by a
   script (D-25).
-- Whatever is decided for points 1, 2 and 6 is done or recorded in
-  `decisions.md`.
+- The fork is synced with Chimera and `docs/cports-sync.md` describes how
+  (point 1).
+- Signed packages are published from `main`, and PRs that do not touch
+  `cports` boot from them (point 2).
 
 ## Order
 
-1 → 2 → 3 → 4 → 5, with 6 last or moved out of the phase. Point 3 before
+1 → 2 → 3 → 4 → 5; point 6 is its own phase after phase 4. Point 3 before
 point 4 because the tracer shows which audit findings are real; point 5
 after both, so the numbers are of an audited image.
