@@ -73,6 +73,9 @@ phase 3 work, written up as a repeatable procedure
 - Alternative: sync at the end of phase 3, with the tracer already in
   place to catch regressions.
 
+**Decision (Vic, 21 December 2026): sync first.** The sync is step 1 of
+phase 3, in its own PRs, with `docs/cports-sync.md`.
+
 ### Point 2 — Publish a package repository, boot from it in CI
 
 D-23 assumed CI could not build the image. Since phase 2 it can:
