@@ -265,7 +265,8 @@ is Chimera's template with the same changes as `openssl3` (prefix from
 cbuild, absolute `/lib` libdir, `pkgconf`), and `ca-certificates`,
 `chimerautils`, `apk-tools` and `kmod` build against `openssl4-devel`
 (pkgrel bumped, no version updates). The image uses `openssl4`;
-`openssl3` stays in the tree, unused by the image.
+`openssl3` stayed in the tree, unused, until the sync of 21 December
+removed it as Chimera did ([`cports-sync.md`](cports-sync.md)).
 
 ## Open points
 
@@ -273,7 +274,7 @@ cbuild, absolute `/lib` libdir, `pkgconf`), and `ca-certificates`,
   (Chimera's too) with HTTP 404 since 9 December 2026, and its old archive
   bytes cannot be rebuilt. The template now fetches Debian's orig
   tarball, which is exactly `git archive` of the upstream tag (checked on
-  GitHub). To tell Chimera when we sync.
+  GitHub). The change stays local to the fork.
 
 - `udevadm` still has `/usr` strings in systemd code that udev does not
   run (`os-release`, `nologin`, the `/usr` update check); lvm2's rules keep
