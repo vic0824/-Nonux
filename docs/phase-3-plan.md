@@ -153,9 +153,10 @@ fixed, one patch per problem; the kernel's `/sbin/reboot` and
   numbers the README can quote.
 - Cons: ELF strings are noisy (debug paths, messages); the first allow-list
   will be long, and every entry needs a reason.
-- Open question for the decision: fix every functional path found in the
-  image, or only those the tracer or a user actually hits, and list the
-  rest?
+**Decision (Vic, 21 December 2026): fix what runs, list the rest.** Every
+path the tracer or a smoke command hits is fixed, with the shebangs and the
+phase 2 leftovers above; any other functional path in the image goes on the
+audit's list with a reason, and CI fails on a new one.
 
 ### Point 5 — Measurements against plain Chimera (D-25)
 
