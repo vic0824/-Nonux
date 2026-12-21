@@ -97,10 +97,12 @@ Agreed with Vic on 8 December 2026, one at a time:
      `/etc/shadow`, so root with an empty password logged in (still so
      upstream on 18 December 2026). Patch 0004 reads the shadow password
      first. The image check fails on any account with an empty password
-     field in `/etc/passwd` or `/etc/shadow`, and one last boot runs
-     `passwd -d root`, logs out and expects `login` to refuse root before
-     any password prompt; a job started before the logout puts the
-     password back, and root logs in with it again.
+     field in `/etc/passwd` or `/etc/shadow`, and one last boot adds a
+     second uid 0 account, `toor`, with root's password, runs `passwd -d
+     root` and logs out. `login` must show its decoy password prompt
+     (it hides that an account has no password; with the bug a shell
+     starts at once) and then "Login incorrect"; `toor` then logs in,
+     puts root's password back and is removed.
 
 Networking, SSH, logs and cron stay in phase 4 (D-18b).
 

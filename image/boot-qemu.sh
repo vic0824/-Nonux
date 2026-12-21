@@ -629,36 +629,51 @@ done
 # Root with an empty password in /etc/shadow (passwd -d root) must not
 # log in: PREVENT_NO_AUTH superuser in /etc/login.defs, which shadow's
 # login checks only with patch 0004 (before it, the check saw the x of
-# /etc/passwd). The password comes back from a job started before the
-# logout, so the image stays usable by hand.
+# /etc/passwd). login then shows a decoy password prompt, so that a
+# missing password does not show, and refuses whatever is typed; with
+# the bug there is no prompt, root gets a shell at once. A second uid 0
+# account, toor, with root's password, logs in after the refusal and puts
+# root's password back, so the image stays usable by hand.
+# Counts the lines of the console with $1
+count_out() { grep -cF -- "$1" "$WORK/out" || :; }
+# Waits until more than $2 lines of the console have $1
+wait_more() {
+    n=0
+    while [ "$(count_out "$1")" -le "$2" ]; do
+        kill -0 "$QPID" 2>/dev/null || { cat "$WORK/out"; fail "QEMU stopped before: $1"; }
+        [ "$n" -lt "$TIMEOUT" ] || { cat "$WORK/out"; fail "timed out waiting for: $1"; }
+        sleep 1; n=$((n + 1))
+    done
+}
 echo "== $step. Root with an empty password must not log in (PREVENT_NO_AUTH)"
 start_qemu
 login_root
-send "passwd -d root >/dev/null; e=\$(grep -c '^root::' /etc/shadow); nohup sh -c 'sleep 40; echo root:$ROOT_PASSWORD | chpasswd' >/dev/null 2>&1 & echo EMPTY-\$e-\$((3 + 4))"
-wait_for "EMPTY-1-7"
+send "grep '^root:' /etc/passwd | sed 's/^root:/toor:/' >> /etc/passwd; grep '^root:' /etc/shadow | sed 's/^root:/toor:/' >> /etc/shadow; passwd -d root >/dev/null; echo EMPTY-\$(grep -c '^root::' /etc/shadow)-\$(grep -c '^toor:[\$]6[\$]' /etc/shadow)-\$((3 + 4))"
+wait_for "EMPTY-1-1-7"
+logins=$(count_out "login:")
 send exit
-# login answers at once, with no password prompt; with the bug, root gets
-# a shell and the name typed again is only a command that is not found
-wait_for "Login incorrect" root
-# refused before any password prompt: a prompt would mean the password
-# was already back, and a wrong one was refused instead
-first_answer=$(tr -d '\r' < "$WORK/out" | awk '/EMPTY-1-7/ { s = 1; next }
-    s && /Password:/ { print "prompt"; exit }
-    s && /Login incorrect/ { print "refused"; exit }')
-[ "$first_answer" = refused ] ||
-    { cat "$WORK/out"; fail "login asked for a password before refusing root: the empty password was not tested"; }
-echo "   login refused root with an empty password"
-# the job puts the password back; then root logs in with it
-sleep 45
+wait_more "login:" "$logins"
+sleep 1
+prompts=$(count_out "Password:")
 send root
-sleep 2
+# the decoy prompt; with the bug a shell starts instead, and this times out
+wait_more "Password:" "$prompts"
+logins=$(count_out "login:")
+send ""
+wait_for "Login incorrect"
+echo "   login refused root with an empty password"
+# login asks again by itself: toor logs in, with root's old password
+wait_more "login:" "$logins"
+prompts=$(count_out "Password:")
+send toor
+wait_more "Password:" "$prompts"
 send "$ROOT_PASSWORD"
 # shellcheck disable=SC2016
 wait_for "NONUX-AGAIN-56" 'echo NONUX-AGAIN-$((7 * 8))'
-send "echo RESTORED-\$(grep -c '^root:[\$]6[\$]' /etc/shadow)-\$((4 + 5))"
-wait_for "RESTORED-1-9"
+send "printf 'root:%s\\n' $ROOT_PASSWORD | chpasswd; for f in /etc/passwd /etc/shadow; do grep -v '^toor:' \$f > \$f.new && cat \$f.new > \$f && rm \$f.new; done; echo RESTORED-\$(grep -c '^root:[\$]6[\$]' /etc/shadow)-\$(cat /etc/passwd /etc/shadow | grep -c '^toor:')-\$((4 + 5))"
+wait_for "RESTORED-1-0-9"
 power_off
-echo "   root's password is back; powered off"
+echo "   root's password is back, toor is gone; powered off"
 
 echo "== All good: the kernel mounted the root and started dinit by itself, our"
 echo "   services checked the filesystems, assembled the RAID array (also"
