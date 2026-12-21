@@ -130,6 +130,11 @@ Options:
   - Cons: LLVM-sized dependencies to port without `/usr`; much more to
     maintain than the thing it checks.
 
+**Decision (Vic, 21 December 2026): (A), kernel tracing with tracefs.**
+Chimera's x86_64 configuration, which `nonux.config` extends, already has
+`FTRACE_SYSCALLS` and `KPROBE_EVENTS`; whether `linux-nonux` needs a change
+is checked when the tracer is built.
+
 ### Point 4 — Path audit and fixes
 
 **Proposal:** `tools/path-audit/` reads built `.apk` files (ELF strings,
