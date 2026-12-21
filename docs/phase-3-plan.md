@@ -98,6 +98,10 @@ package build.
 - Alternative: keep building everything in `boot.yml` and skip publishing;
   D-23 is then rewritten to say so.
 
+**Decision (Vic, 21 December 2026): publish from `main`.** Signed
+packages as a GitHub Release, key as an Actions secret; PRs that do not
+touch `cports` boot from it.
+
 ### Point 3 — The forbidden-path tracer (D-23, second half)
 
 The boot check fails today only if something visibly breaks. The tracer
