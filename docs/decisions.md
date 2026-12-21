@@ -430,8 +430,8 @@ Details and test: [`phase-1-llvm.md`](phase-1-llvm.md).
 
 ### Build root without Nonux packages (1 December 2026)
 
-Until phase 3 the build root is Chimera's, with `/usr`, and cbuild only
-changes the layout of the packages it produces. With
+Until the phase after phase 4 the build root is Chimera's, with `/usr`,
+and cbuild only changes the layout of the packages it produces. With
 `CBUILD_TARGET_PREFIX=/` the build root therefore takes its packages,
 build dependencies included, from Chimera's remote repositories only, never
 from `packages-nonux`.
@@ -444,8 +444,10 @@ from `packages-nonux`.
   also publishes, at the same version. A missing one stops the build with
   an error. While Nonux packages are Chimera's with another layout this is
   always true.
-- **Until when:** phase 3, when the build root itself has no `/usr` and
-  can use Nonux packages. Details: [`phase-1-deps.md`](phase-1-deps.md).
+- **Until when:** the phase after phase 4 (moved there from phase 3 on
+  21 December 2026, `phase-3-plan.md` point 6), when the build root
+  itself has no `/usr` and can use Nonux packages. Details:
+  [`phase-1-deps.md`](phase-1-deps.md).
 
 ### D-27 — Build dependencies at the version Chimera publishes (4 December 2026)
 
@@ -505,7 +507,8 @@ the musl patch, so the two cannot drift apart.
   still has the `PATH` of Chimera's `<paths.h>`.
 - One file duplicated between cbuild and the musl patch (checked as above).
 
-**Until when:** phase 3, when the build root has Nonux's musl.
+**Until when:** the build root has Nonux's musl: the phase after phase 4
+(moved from phase 3 on 21 December 2026, `phase-3-plan.md` point 6).
 
 ### D-29 — Our own kernel package, installed without Chimera's kernel scripts (5 December 2026)
 
@@ -954,6 +957,11 @@ CI test comes in phase 3, together with the build root without `/usr` and a
 published package repository: first "boots to a login prompt", then the
 forbidden-path tracer.
 
+**Update (21 December 2026, `phase-3-plan.md`):** the build root without
+`/usr` moves to its own phase after phase 4. The repository is published
+from `main` as signed packages in a GitHub Release (point 2), and the
+tracer uses the kernel's syscall tracepoints through tracefs (point 3).
+
 ### D-24 — Read-only root with one writable mount
 
 **Status:** rejected (Vittorio, 4 December 2026).
@@ -1012,7 +1020,8 @@ system scripts" goal directly.
 - Numbers written by hand go stale; they must come from a script.
 - They invite unfair comparisons (VibeOS is not Linux).
 
-**Decision:** yes, automated in phase 3. The D-23 CI run measures the image
+**Decision:** yes, automated in phase 3 (Chimera measured as users get it,
+with its initramfs: `phase-3-plan.md` point 5). The D-23 CI run measures the image
 and updates the table in the README, with a plain Chimera image measured the
 same way for comparison.
 
