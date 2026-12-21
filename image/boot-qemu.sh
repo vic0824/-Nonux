@@ -208,6 +208,10 @@ printf 'root:%s\n' "$ROOT_PASSWORD" | sudo chroot "$ROOT" /bin/chpasswd ||
     fail "chpasswd in the root failed"
 sudo grep -q '^root:\$6\$' "$ROOT/etc/shadow" ||
     fail "root's password is not hashed with SHA-512 (ENCRYPT_METHOD in /etc/login.defs)"
+# no account without a password: an empty field in /etc/shadow, or in
+# /etc/passwd in place of the x, lets anyone log in with no password
+empty=$(sudo awk -F: '$2 == "" { printf "%s ", $1 }' "$ROOT/etc/passwd" "$ROOT/etc/shadow")
+[ -z "$empty" ] || fail "accounts with an empty password in the root: $empty"
 # a module named in /etc/modules-load.d, which nothing else loads (nlmon,
 # the netlink monitor): the modules service must load it at boot
 sudo mkdir -p "$ROOT/etc/modules-load.d"
@@ -622,9 +626,43 @@ for d in $DISKS; do
     fi
 done
 
+# Root with an empty password in /etc/shadow (passwd -d root) must not
+# log in: PREVENT_NO_AUTH superuser in /etc/login.defs, which shadow's
+# login checks only with patch 0004 (before it, the check saw the x of
+# /etc/passwd). The password comes back from a job started before the
+# logout, so the image stays usable by hand.
+echo "== $step. Root with an empty password must not log in (PREVENT_NO_AUTH)"
+start_qemu
+login_root
+send "passwd -d root >/dev/null; e=\$(grep -c '^root::' /etc/shadow); nohup sh -c 'sleep 40; echo root:$ROOT_PASSWORD | chpasswd' >/dev/null 2>&1 & echo EMPTY-\$e-\$((3 + 4))"
+wait_for "EMPTY-1-7"
+send exit
+# login answers at once, with no password prompt; with the bug, root gets
+# a shell and the name typed again is only a command that is not found
+wait_for "Login incorrect" root
+# refused before any password prompt: a prompt would mean the password
+# was already back, and a wrong one was refused instead
+first_answer=$(tr -d '\r' < "$WORK/out" | awk '/EMPTY-1-7/ { s = 1; next }
+    s && /Password:/ { print "prompt"; exit }
+    s && /Login incorrect/ { print "refused"; exit }')
+[ "$first_answer" = refused ] ||
+    { cat "$WORK/out"; fail "login asked for a password before refusing root: the empty password was not tested"; }
+echo "   login refused root with an empty password"
+# the job puts the password back; then root logs in with it
+sleep 45
+send root
+sleep 2
+send "$ROOT_PASSWORD"
+# shellcheck disable=SC2016
+wait_for "NONUX-AGAIN-56" 'echo NONUX-AGAIN-$((7 * 8))'
+send "echo RESTORED-\$(grep -c '^root:[\$]6[\$]' /etc/shadow)-\$((4 + 5))"
+wait_for "RESTORED-1-9"
+power_off
+echo "   root's password is back; powered off"
+
 echo "== All good: the kernel mounted the root and started dinit by itself, our"
 echo "   services checked the filesystems, assembled the RAID array (also"
 echo "   degraded), mounted /home and /mnt, turned on swap and brought the"
-echo "   system up to a login prompt, root logged in and the power off left the"
-echo "   filesystems clean, from: $DISKS. The disk image stays in"
+echo "   system up to a login prompt, root logged in (not with an empty password)"
+echo "   and the power off left the filesystems clean, from: $DISKS. The disk image stays in"
 echo "   $IMG; boot it by hand with image/boot-qemu.sh (without --check)."

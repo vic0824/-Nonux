@@ -615,6 +615,9 @@ over SSH with keys.
   empty password in `/etc/shadow` (an upstream shadow bug: it tests the
   `x` of `/etc/passwd`). Chimera's PAM files allowed empty passwords too
   (`nullok`), so this is not a new hole, but the setting does not help.
+  Update, 21 December 2026: fixed by shadow patch 0004 (login reads
+  `/etc/shadow` first), and the boot check proves that root with an empty
+  password cannot log in.
 - Each later package that Chimera builds with PAM needs a build flag
   (OpenSSH, doas, cronie, ...), a small change at each sync.
 

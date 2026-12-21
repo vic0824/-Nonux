@@ -252,8 +252,8 @@ Fixes the runs needed on GitHub, none of them in Nonux's own code paths:
   boot, to fix when those programs matter.
 - shadow's `PREVENT_NO_AUTH` does not catch an empty password in
   `/etc/shadow` (upstream bug, D-30): root with an empty password logs in
-  on the console. A boot check for empty passwords, or a patch, is still
-  to do.
+  on the console. Update, 21 December 2026: fixed by shadow patch 0004,
+  with a boot check (`phase-2-packages.md`).
 
 ## On Vic's laptop
 
