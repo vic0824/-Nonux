@@ -293,6 +293,9 @@ thread**: the final musl package is done and we move on to LLVM.
 
 ## Part 4 — Building and checking LLVM
 
+This part is optional: the image does not need LLVM (D-40), and the LLVM
+workflow does the same on GitHub.
+
 Do this part after part 3. The details of the changes are in
 [`phase-1-llvm.md`](phase-1-llvm.md).
 
@@ -353,13 +356,14 @@ Only the parts touched by the new options are compiled again.
 ### 16. Build LLVM's dependencies
 
 The libraries that LLVM loads at run time, plus `libatomic-chimera` and
-`fortify-headers`, which clang uses to build programs. A few minutes in
+`fortify-headers`, which clang uses to build programs, and `nonux-libcxx`,
+the C++ runtime. A few minutes in
 all ([`phase-1-deps.md`](phase-1-deps.md)):
 
 ```
 cd ~/-Nonux/cports
 for p in fortify-headers libatomic-chimera zlib-ng-compat ncurses libedit \
-         libffi8 zstd; do
+         libffi8 zstd nonux-libcxx; do
     CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/$p || break
 done
 ```

@@ -4,9 +4,11 @@
 # 5 December 2026): the cloud environment cannot download from kernel.org
 # or gitlab.alpinelinux.org.
 #
-# The kernel and LLVM take hours and change rarely: each has its own job,
-# and its packages are cached under a key made from its templates and
-# cbuild. Everything else is built at every run.
+# The kernel takes hours and changes rarely: it has its own job, and its
+# packages are cached under a key made from its templates and cbuild.
+# Everything else is built at every run. The image has no part of LLVM but
+# the C++ runtime, built by nonux-libcxx in a minute or two (D-40); LLVM
+# itself is an optional package with its own workflow, llvm.yml.
 name: Boot
 
 on:
@@ -30,7 +32,7 @@ permissions:
   contents: read
 
 # a new push waits for the running workflow instead of cancelling it: a
-# cancelled kernel or LLVM build would not save its cache
+# cancelled kernel build would not save its cache
 concurrency:
   group: boot-${{ github.ref }}
   cancel-in-progress: false
@@ -71,40 +73,6 @@ jobs:
           path: out/
           retention-days: 7
 
-  llvm:
-    runs-on: ubuntu-latest
-    timeout-minutes: 355
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-
-      - id: cache
-        uses: actions/cache@v4
-        with:
-          path: out
-          key: llvm-${{ hashFiles('cports/main/llvm23/**', 'cports/main/llvm/**', 'cports/src/**', '.github/ci/setup-cbuild.sh') }}
-
-      - name: Set up cbuild
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: .github/ci/setup-cbuild.sh
-
-      - name: Build llvm23 and llvm
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          cd cports
-          for p in llvm23 llvm; do
-            ./cbuild -r packages-nonux pkg "main/$p"
-          done
-          mkdir -p ../out
-          cp packages-nonux/main/x86_64/*.apk ../out/
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: llvm
-          path: out/
-          retention-days: 7
-
   packages:
     runs-on: ubuntu-latest
     timeout-minutes: 300
@@ -115,6 +83,9 @@ jobs:
 
       - name: Set up cbuild
         run: .github/ci/setup-cbuild.sh
+
+      - name: Fetch musl's source from a mirror
+        run: .github/ci/fetch-musl-source.sh
 
       # Alpine's GitLab refuses GitHub's runners now and then (HTTP 418):
       # once fetched and checked, the two tarballs are kept in the cache,
@@ -161,7 +132,7 @@ jobs:
           failed=
           for p in base-files base-shells musl zlib-ng-compat zstd ncurses \
               libedit xz bzip2 attr acl libxo libcap openssl4 debianutils \
-              sd-tools chimerautils ca-certificates apk-tools \
+              sd-tools nonux-libcxx chimerautils ca-certificates apk-tools \
               dinit dinit-chimera kmod shadow \
               nyagetty util-linux e2fsprogs udev libaio lvm2 mdadm \
               nonux-services; do
@@ -189,7 +160,7 @@ jobs:
           retention-days: 7
 
   boot:
-    needs: [kernel, llvm, packages]
+    needs: [kernel, packages]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

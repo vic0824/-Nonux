@@ -153,6 +153,13 @@ Steps for Vic: [`build-wsl2.md`](build-wsl2.md), part 4, which also explains
 how to resume a build that failed. Without flang and MLIR (H-9) the build
 is about half of the full one, which took several hours with LTO.
 
+## The C++ runtime is a separate package (D-40)
+
+Since 22 December 2026 `llvm23` built without `/usr` no longer packages
+`libc++`, `libc++abi` and `libunwind`: they are in `main/nonux-libcxx`, so
+that the image can have them without a build of LLVM. Their headers, linker
+scripts and static libraries stay in `llvm23-runtimes-*devel*`.
+
 ## What is left
 
 1. ~~LLVM's run-time dependencies without `/usr`~~: done, see

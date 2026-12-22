@@ -112,7 +112,8 @@ All decisions, with their reasons, are recorded in
 - **Simple storage:** ext4 without snapshots, LVM and software RAID but no
   disk encryption, zram or kdump, and no initramfs (D-19 to D-22).
 - **A single LLVM version**, installed straight into `/bin` and `/lib` (H-7),
-  without flang and MLIR (H-9).
+  without flang and MLIR (H-9). It is optional: the image contains only the
+  C++ runtime libraries, a package of their own (D-40).
 
 ## Status
 
@@ -183,7 +184,7 @@ cd cports
 CBUILD_TARGET_PREFIX=/ ./cbuild -K -r packages-nonux -j 6 pkg main/llvm23
 CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/llvm
 for p in fortify-headers libatomic-chimera zlib-ng-compat ncurses libedit \
-         libffi8 zstd; do
+         libffi8 zstd nonux-libcxx; do
     CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/$p
 done
 cd ..

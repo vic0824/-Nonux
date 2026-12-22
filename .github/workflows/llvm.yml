@@ -1,0 +1,71 @@
+# Builds the optional LLVM packages (llvm23, llvm) without /usr and runs
+# image/check-llvm.sh on them: clang installed with apk alone in an empty
+# root, building C and C++ programs. The image does not need them (D-40), so
+# this takes its three hours only when started by hand, from the Actions tab,
+# or when this file changes on a branch: do it when main/llvm23, main/llvm or
+# main/nonux-libcxx change, and after a sync with Chimera
+# (docs/cports-sync.md).
+name: LLVM
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - ".github/workflows/llvm.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llvm-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CBUILD_TARGET_PREFIX: /
+
+jobs:
+  llvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up cbuild
+        run: .github/ci/setup-cbuild.sh
+
+      - name: Fetch musl's source from a mirror
+        run: .github/ci/fetch-musl-source.sh
+
+      # the quick ones first: an error in them shows up before the long build
+      - name: Build what check-llvm.sh installs next to LLVM
+        run: |
+          cd cports
+          for p in base-files musl fortify-headers libatomic-chimera \
+              zlib-ng-compat ncurses libedit libffi8 zstd nonux-libcxx; do
+            echo "::group::$p"
+            # one retry: a source server may not answer
+            ./cbuild -r packages-nonux pkg "main/$p" ||
+              ./cbuild -r packages-nonux pkg "main/$p"
+            echo "::endgroup::"
+          done
+
+      - name: Build llvm23 and llvm
+        run: |
+          cd cports
+          for p in llvm23 llvm; do
+            ./cbuild -r packages-nonux pkg "main/$p"
+          done
+
+      # before the check, so that a failed one can be repeated by hand
+      # without another build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llvm
+          path: cports/packages-nonux/main/x86_64/
+          retention-days: 7
+
+      - name: Check LLVM (image/check-llvm.sh)
+        run: image/check-llvm.sh

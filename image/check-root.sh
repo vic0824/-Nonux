@@ -6,10 +6,10 @@
 # Run it as a normal user, after these builds in the cports directory
 # (each one as CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>):
 #   base-files base-shells musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr acl
-#   libxo libcap openssl4 debianutils sd-tools chimerautils llvm23 llvm
-#   ca-certificates apk-tools
-# (llvm23 for libc++, which a few chimerautils programs use, and llvm for
-# the llvm-runtimes metapackage chimerautils depends on)
+#   libxo libcap openssl4 debianutils sd-tools nonux-libcxx
+#   chimerautils ca-certificates apk-tools
+# (nonux-libcxx is libc++, which a few chimerautils programs use; LLVM
+# itself is not needed, D-40)
 # Usage: image/check-root.sh [CPORTS_DIR]
 # (default: the cports submodule next to this directory).
 # sudo is used only to install into the test root with apk, so that the
@@ -50,7 +50,7 @@ WITHOUT_APK="${WITHOUT_APK:-0}"
 # what the root is made of: apk pulls in the rest by itself
 TOP='base-files base-shells musl chimerautils'
 BUILT='base-files base-shells musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr acl
-libxo libcap openssl4 debianutils sd-tools chimerautils llvm23 llvm'
+libxo libcap openssl4 debianutils sd-tools nonux-libcxx chimerautils'
 if [ "$WITHOUT_APK" = 1 ]; then
     echo "NOTE: WITHOUT_APK=1, apk-tools and ca-certificates are left out."
 else
@@ -116,6 +116,13 @@ no_forbidden() {
     done
 }
 no_forbidden
+# the C++ runtime comes from nonux-libcxx, and no part of LLVM comes in with
+# it (D-40): not even from packages left over from an earlier build
+if grep -Eq 'Installing (llvm|clang|lld)' "$WORK/apk.txt"; then
+    fail "the root contains LLVM packages: delete the llvm23-runtimes and llvm-runtimes packages of earlier builds from $PKGS and rebuild chimerautils with -f (docs/phase-2-root.md)"
+fi
+grep -q 'Installing nonux-libcxx ' "$WORK/apk.txt" ||
+    fail "nonux-libcxx is not in the root"
 # mount point for the work directory: the root belongs to root, so bwrap
 # run as a normal user cannot create it
 sudo mkdir -p "$ROOT/w"
@@ -136,6 +143,29 @@ sort -u "$WORK/needed" -o "$WORK/needed"
 while IFS= read -r lib; do
     [ -e "$ROOT/lib/$lib" ] || fail "$lib is not in $ROOT/lib"
 done < "$WORK/needed"
+# the programs are compiled with the libc++ headers of the build root, which
+# is Chimera's and can be newer than nonux-libcxx (D-27, D-40): every C++
+# symbol they need must be in some library of the root
+: > "$WORK/und"
+: > "$WORK/def"
+while IFS= read -r f; do
+    readelf -W --dyn-syms "$f" 2>/dev/null | awk -v u="$WORK/und" -v d="$WORK/def" '
+        $5 == "GLOBAL" || $5 == "WEAK" {
+            sub(/@.*/, "", $8)
+            if ($8 !~ /^(_Z|__cxa_|_Unwind_)/) next
+            if ($7 != "UND") print $8 >> d
+            else if ($5 == "GLOBAL") print $8 >> u
+        }'
+done < "$WORK/files"
+sort -u "$WORK/und" -o "$WORK/und"
+sort -u "$WORK/def" -o "$WORK/def"
+[ -s "$WORK/und" ] || fail "no C++ symbols found: is readelf working?"
+comm -23 "$WORK/und" "$WORK/def" > "$WORK/missing"
+if [ -s "$WORK/missing" ]; then
+    cat "$WORK/missing"
+    fail "C++ symbols that no library of the root has: is nonux-libcxx older than the build root's libc++?"
+fi
+echo "   $(wc -l < "$WORK/und") C++ symbols needed, all present"
 echo "   $nelf ELF files; libraries: $(tr '\n' ' ' < "$WORK/needed")"
 
 echo "== 4. Built-in paths into forbidden directories (for information: each"
