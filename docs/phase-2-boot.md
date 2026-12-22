@@ -16,7 +16,8 @@ built from scratch (kernel.org source) and apk-tools in the root.
 
 A new template, not a change to Chimera's (D-29, taken):
 
-- **Sources and patches:** Chimera's `linux-lts` (6.18.62). `patches` is a
+- **Sources and patches:** Chimera's `linux-lts` (6.18.62 when this was
+  written; it moves with each [sync](cports-sync.md)). `patches` is a
   link to `linux-lts/patches`. `pkgver` and `sha256` must match
   `linux-lts`, and `_lts_pkgrel` must match its `pkgrel` (Chimera bumps it
   when it changes the patches): `tools/tests/test_kernel_config.py` checks

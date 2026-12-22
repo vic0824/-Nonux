@@ -44,6 +44,7 @@ repeated here.
 | D-36 | LVM out of the base image, an optional package; software RAID stays (revises D-20) | taken |
 | D-37 | `/etc/machine-id` made by the first package that needs it, never at boot or in the image | taken |
 | D-38 | `/etc/os-release` names Nonux (`ID_LIKE=chimera`), one real file only in `/etc`, no `/lib` copy | taken |
+| D-39 | The cports fork is synced with Chimera by merging, not rebasing | proposed |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -915,6 +916,27 @@ remove the two links and rename the `.apk-new` files.
 3. The boot check fails if `/etc/os-release` is missing, a link, or does
    not say `ID="nonux"`, if `/lib/os-release` or `/lib/chimera-release`
    exists, or if the login banner does not name Nonux.
+
+### D-39 — The cports fork is synced by merging, not rebasing (21 December 2026)
+
+**Status:** proposed; taken when Vic merges the first sync.
+
+**Context.** The phase 0 plan spoke of rebasing our commits on Chimera's.
+Phase 3 starts with the first sync (`phase-3-plan.md`, point 1).
+
+**Pros of merging.** `nonux` is published and every commit of this
+repository names one of its commits: a rebase would rewrite them, and old
+versions of Nonux could no longer be checked out once GitHub drops the
+orphaned commits. Conflicts are resolved once, not again for each of our
+commits.
+
+**Cons.** Our changes are not a tidy stack on top of Chimera's; to see them
+one compares the two branches (`git diff upstream/master nonux`). The pull
+request of a sync must be merged with a merge commit: a squash would lose
+the common ancestor.
+
+**Decision.** Merge `chimera-linux/cports` `master` into `nonux`, as
+[`cports-sync.md`](cports-sync.md) describes.
 
 ---
 

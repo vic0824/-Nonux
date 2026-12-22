@@ -115,3 +115,4 @@ cd cports && CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>
 - `docs/cports-cbuild-notes.md` is generated and captures upstream cports at
   commit `f4aac13`, before our changes: it is not edited by hand. Updated
   numbers for the submodule are published by the CI.
+- The fork is synced with Chimera by merging, as in `docs/cports-sync.md`.
