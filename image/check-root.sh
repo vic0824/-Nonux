@@ -6,10 +6,10 @@
 # Run it as a normal user, after these builds in the cports directory
 # (each one as CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>):
 #   base-files base-shells musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr acl
-#   libxo libcap openssl4 debianutils sd-tools chimerautils llvm23 llvm
-#   ca-certificates apk-tools
-# (llvm23 for libc++, which a few chimerautils programs use, and llvm for
-# the llvm-runtimes metapackage chimerautils depends on)
+#   libxo libcap openssl4 debianutils sd-tools nonux-libcxx
+#   chimerautils ca-certificates apk-tools
+# (nonux-libcxx is libc++, which a few chimerautils programs use; LLVM
+# itself is not needed, D-40)
 # Usage: image/check-root.sh [CPORTS_DIR]
 # (default: the cports submodule next to this directory).
 # sudo is used only to install into the test root with apk, so that the
@@ -50,7 +50,7 @@ WITHOUT_APK="${WITHOUT_APK:-0}"
 # what the root is made of: apk pulls in the rest by itself
 TOP='base-files base-shells musl chimerautils'
 BUILT='base-files base-shells musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr acl
-libxo libcap openssl4 debianutils sd-tools chimerautils llvm23 llvm'
+libxo libcap openssl4 debianutils sd-tools nonux-libcxx chimerautils'
 if [ "$WITHOUT_APK" = 1 ]; then
     echo "NOTE: WITHOUT_APK=1, apk-tools and ca-certificates are left out."
 else
@@ -116,6 +116,13 @@ no_forbidden() {
     done
 }
 no_forbidden
+# the C++ runtime comes from nonux-libcxx, and no part of LLVM comes in with
+# it (D-40): not even from packages left over from an earlier build
+if grep -Eq 'Installing (llvm|clang|lld)' "$WORK/apk.txt"; then
+    fail "the root contains LLVM packages: delete old llvm23-runtimes and llvm-runtimes packages from $PKGS"
+fi
+grep -q 'Installing nonux-libcxx ' "$WORK/apk.txt" ||
+    fail "nonux-libcxx is not in the root"
 # mount point for the work directory: the root belongs to root, so bwrap
 # run as a normal user cannot create it
 sudo mkdir -p "$ROOT/w"

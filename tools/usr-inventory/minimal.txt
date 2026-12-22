@@ -2,6 +2,7 @@
 main/base-files
 main/musl
 main/linux-headers
+main/nonux-libcxx
 main/llvm23
 main/chimerautils
 main/dinit

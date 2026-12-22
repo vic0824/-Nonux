@@ -30,7 +30,7 @@ Chimera's own choices, as phase 0 foresaw (`tools/usr-inventory/minimal.txt`):
 | `libcap` | for sd-tools | directories from cbuild, also at build time (they go into `libcap.pc`) |
 | `bzip2` | `libbz2` | `bzip2.pc` with `prefix=/` |
 | `xz`, `acl`, `attr`, `libxo` | libraries of chimerautils | none |
-| `llvm23`, `llvm` | `libc++`, `libc++abi`, `libunwind`: `ln`, `realpath` and `users` are C++ | none (phase 1) |
+| `nonux-libcxx` | `libc++`, `libc++abi`, `libunwind`: `ln`, `realpath` and `users` are C++ | new package, only these three libraries (D-40). Until 22 December 2026 they came from `llvm23` and `llvm` |
 | `base-files`, `musl`, `zlib-ng-compat`, `zstd`, `ncurses`, `libedit` | phase 1 | none |
 
 With `CBUILD_TARGET_PREFIX` unset every template gives the same `cbuild
@@ -179,15 +179,17 @@ In the cports directory, on the branch of this step:
 
 ```
 for p in base-files musl zlib-ng-compat zstd ncurses libedit xz bzip2 attr \
-    acl libxo libcap openssl4 debianutils sd-tools chimerautils base-shells \
-    ca-certificates apk-tools; do
+    acl libxo libcap openssl4 debianutils sd-tools nonux-libcxx chimerautils \
+    base-shells ca-certificates apk-tools; do
     CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/$p || break
 done
 ```
 
 Packages built before this step must be rebuilt (add `-f`): they were
-compiled against Chimera's `<paths.h>`. `llvm23` and `llvm` from the
-earlier laptop build are fine. If a patch of `apk-tools` or
+compiled against Chimera's `<paths.h>`. Delete the `llvm23-runtimes` and
+`llvm-runtimes` packages of earlier builds from
+`packages-nonux/main/x86_64` and build any package again to refresh the
+index: `nonux-libcxx` replaces them (D-40). If a patch of `apk-tools` or
 `ca-certificates` does not apply, the build stops at the patch step: the
 header of each patch says what it changes.
 

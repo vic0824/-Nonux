@@ -44,7 +44,8 @@ repeated here.
 | D-36 | LVM out of the base image, an optional package; software RAID stays (revises D-20) | taken |
 | D-37 | `/etc/machine-id` made by the first package that needs it, never at boot or in the image | taken |
 | D-38 | `/etc/os-release` names Nonux (`ID_LIKE=chimera`), one real file only in `/etc`, no `/lib` copy | taken |
-| D-39 | The cports fork is synced with Chimera by merging, not rebasing | proposed |
+| D-39 | The cports fork is synced with Chimera by merging, not rebasing | taken |
+| D-40 | The image takes only the C++ runtime from LLVM, built on its own; LLVM is optional | taken |
 
 Reference data: [`cports-notes.md`](cports-notes.md) and
 [`feasibility-test.md`](feasibility-test.md).
@@ -919,7 +920,7 @@ remove the two links and rename the `.apk-new` files.
 
 ### D-39 — The cports fork is synced by merging, not rebasing (21 December 2026)
 
-**Status:** proposed; taken when Vic merges the first sync.
+**Status:** taken (Vic, 22 December 2026, by merging the first sync).
 
 **Context.** The phase 0 plan spoke of rebasing our commits on Chimera's.
 Phase 3 starts with the first sync (`phase-3-plan.md`, point 1).
@@ -937,6 +938,43 @@ the common ancestor.
 
 **Decision.** Merge `chimera-linux/cports` `master` into `nonux`, as
 [`cports-sync.md`](cports-sync.md) describes.
+
+### D-40 — Only the C++ runtime from LLVM, built on its own (22 December 2026)
+
+**Status:** taken (Vic, 22 December 2026).
+
+**Context.** dinit is written in C++, and so are `ln`, `realpath`, `users`,
+`pzstd` and the `dinit-chimera` helpers. They need three libraries at run
+time, 1.4 MB in all: `libc++`, `libc++abi` and `libunwind`. Until now these
+came out of the package of the whole compiler, so building the image meant
+building LLVM (three hours on GitHub at each change of cbuild), although
+nothing else of LLVM was in it.
+
+**Options**
+- *GNU libstdc++ instead of libc++.* It needs GCC, which Chimera does not
+  have, and everything in C++ built with it: a second toolchain to avoid
+  a part of the first.
+- *Chimera's binary packages.* No build, but they install in `/usr`.
+- *Programs without C++.* dinit is the init system (D-2), so no.
+- *The three libraries built on their own*, from the same sources.
+
+**Decision.** `main/nonux-libcxx` builds the three libraries with the build
+root's clang, in about a minute, from the sources and with the options of
+`main/llvm23`. Without `/usr`, `llvm23` leaves them out and depends on
+`nonux-libcxx`, so there is one copy; `llvm-runtimes` does not exist.
+`llvm23` and `llvm` stay in cports as optional packages for whoever wants a
+compiler on Nonux, built and checked by their own workflow (`llvm.yml`),
+started by hand.
+
+**Cons**
+- One more package to keep in step with `llvm23` at each sync:
+  `tools/tests/test_libcxx.py` checks version, checksum and options.
+- A change that breaks `llvm23` without `/usr` is found only when the LLVM
+  workflow is started.
+
+**Consequence.** Build dependencies still come from Chimera (D-27), whose
+`base-cbuild` depends on `llvm-runtimes`: the phase that gives the build
+root our layout has to change that too.
 
 ---
 

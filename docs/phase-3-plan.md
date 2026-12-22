@@ -81,7 +81,7 @@ phase 3, in its own PRs, with `docs/cports-sync.md`.
 ### Point 2 — Publish a package repository, boot from it in CI
 
 D-23 assumed CI could not build the image. Since phase 2 it can:
-`boot.yml` builds every package on GitHub, with the kernel and LLVM cached.
+`boot.yml` builds every package on GitHub, with the kernel cached (LLVM too, until D-40).
 The open question is whether a *published* repository is still worth it.
 
 **Proposal:** `boot.yml` on `main` signs the packages with a key kept as an

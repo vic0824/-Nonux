@@ -47,6 +47,10 @@ Run from `cports/`, with a full enough history (`git fetch
    - `main/linux-nonux`: version, `sha256` and `_lts_pkgrel` equal to
      `main/linux-lts`; `pkgrel` back to 0 when the version changes.
      `tools/tests/test_kernel_config.py` checks it.
+   - `main/nonux-libcxx`: version, `sha256` and the options of the C++
+     runtime equal to `main/llvm23`; `pkgrel` back to 0 when the version
+     changes. `tools/tests/test_libcxx.py` checks it. When Chimera moves to
+     a new `llvmNN`, its template needs the changes that `llvm23` has.
    - **Fixes we backported** that upstream now has too: drop ours.
    - `patches-nonux` of every package with a new version. Try them on the
      new sources with `git apply --check`, as cbuild does. GNU `patch` is
@@ -64,8 +68,9 @@ Run from `cports/`, with a full enough history (`git fetch
 
 5. **Build and boot on GitHub.** Commit the submodule and push the branch:
    the Boot workflow rebuilds everything. A sync always changes
-   `cports/src`, so the kernel and LLVM caches are rebuilt too (some hours
-   each). The packages job goes on after a failure and lists at the end
+   `cports/src`, so the kernel cache is rebuilt too (some hours).
+   If `main/llvm23` changed, start the LLVM workflow by hand on the branch:
+   nothing else builds it (D-40). The packages job goes on after a failure and lists at the end
    every package that did not build.
 
 6. **Adversarial review** (D-26) of the merge, aimed at step 3.
@@ -98,5 +103,4 @@ Merged without a conflict, but wrong or failing to build:
 So the conflicts git reports are the smaller part of the cost: 5 files in
 conflict, 7 packages to adapt with no conflict to point at them.
 
-`fortify-headers` is not built by the Boot workflow, only by hand for
-`image/check-llvm.sh`: check it by hand at each sync.
+`fortify-headers` is not built by the Boot workflow, only by the LLVM one.

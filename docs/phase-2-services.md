@@ -128,12 +128,12 @@ Vic decided on 5 December that long runs go to GitHub. The workflow runs on
 pushes and pull requests that touch `cports`, `services/`, `image/` or the
 workflow itself:
 
-- `kernel` and `llvm` build `linux-nonux` and `llvm23` + `llvm`; their
-  packages are cached under a key made from their templates and cbuild, so
-  they are rebuilt only when those change.
+- `kernel` builds `linux-nonux`; its package is cached under a key made
+  from its templates and cbuild, so it is rebuilt only when those change.
+  (Until D-40 a third job did the same for `llvm23` and `llvm`.)
 - `packages` builds everything else of `check-root.sh`'s list and of this
   step, every time.
-- `boot` gathers the three, indexes them (`apk mkndx`) and runs
+- `boot` gathers the two, indexes them (`apk mkndx`) and runs
   `check-root.sh` and `boot-qemu.sh --check`, with KVM.
 
 It is not D-23 (phase 3): that needs a published repository and the

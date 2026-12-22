@@ -4,7 +4,8 @@
 # Run it as a normal user, after these builds in the cports directory
 # (each one as CBUILD_TARGET_PREFIX=/ ./cbuild -r packages-nonux pkg main/<name>):
 #   base-files musl fortify-headers libatomic-chimera zlib-ng-compat
-#   ncurses libedit libffi8 zstd llvm23
+#   ncurses libedit libffi8 zstd nonux-libcxx llvm23 llvm
+# (nonux-libcxx has the C++ runtime libraries, D-40)
 # Usage: image/check-llvm.sh [CPORTS_DIR]
 # (default: the cports submodule next to this directory).
 # sudo is used only to install into the test root with apk.
@@ -28,10 +29,10 @@ PKGS="$REPO/$ARCH"
 FORBIDDEN='usr sbin lib64 lib32 libexec opt media srv'
 
 # LLVM, its run-time dependencies and what clang needs to build programs
-DEPS='fortify-headers libatomic-chimera zlib-ng-compat ncurses libedit libffi8 zstd'
+DEPS='fortify-headers libatomic-chimera zlib-ng-compat ncurses libedit libffi8 zstd nonux-libcxx'
 
 [ -d "$PKGS" ] || { echo "Missing $PKGS: run the builds first."; exit 1; }
-for n in base-files musl llvm23-clang $DEPS; do
+for n in base-files musl llvm23-clang llvm $DEPS; do
     ls "$PKGS/$n"-[0-9]*.apk >/dev/null 2>&1 || {
         echo "Missing $n in $PKGS: build it first (see the top of this script)."; exit 1; }
 done
@@ -66,7 +67,7 @@ sudo mkdir -p "$ROOT"
 sudo "$APK" --root "$ROOT" --initdb --allow-untrusted --no-network \
     --repository "$REPO" --arch "$ARCH" add base-files musl musl-devel \
     llvm23 llvm23-binutils llvm23-clang llvm23-clang-rt-devel llvm23-lld \
-    llvm23-runtimes llvm23-runtimes-devel libatomic-chimera-devel >"$WORK/apk.txt" 2>&1 || {
+    llvm llvm23-runtimes-devel libatomic-chimera-devel >"$WORK/apk.txt" 2>&1 || {
     echo "ERROR: apk could not install the packages:"; cat "$WORK/apk.txt"; exit 1; }
 grep -o 'Installing [^ ]*' "$WORK/apk.txt" | cut -d' ' -f2 | sort | tr '\n' ' '; echo
 ls "$ROOT" | tr '\n' ' '; echo
