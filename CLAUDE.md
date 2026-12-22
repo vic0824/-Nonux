@@ -56,7 +56,8 @@ updated together: `tools/tests/test_hier.py` checks this.
   cached) and runs `check-root.sh` and `boot-qemu.sh --check` on
   GitHub; `.github/ci/setup-cbuild.sh` prepares the runner and
   `.github/ci/fetch-alpine-sources.sh` fetches the sources that Alpine's
-  GitLab refuses to give cbuild.
+  GitLab refuses to give cbuild, `.github/ci/fetch-musl-source.sh` musl's
+  from a mirror (musl's server is unreliable).
 - `.github/workflows/llvm.yml` — builds the optional LLVM packages and runs
   `check-llvm.sh`; started by hand, because the image needs only
   `cports/main/nonux-libcxx`, not LLVM (D-40).

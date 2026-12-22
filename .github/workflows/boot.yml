@@ -84,6 +84,9 @@ jobs:
       - name: Set up cbuild
         run: .github/ci/setup-cbuild.sh
 
+      - name: Fetch musl's source from a mirror
+        run: .github/ci/fetch-musl-source.sh
+
       # Alpine's GitLab refuses GitHub's runners now and then (HTTP 418):
       # once fetched and checked, the two tarballs are kept in the cache,
       # keyed by the templates that name their version and sha256

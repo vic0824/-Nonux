@@ -36,6 +36,9 @@ jobs:
       - name: Set up cbuild
         run: .github/ci/setup-cbuild.sh
 
+      - name: Fetch musl's source from a mirror
+        run: .github/ci/fetch-musl-source.sh
+
       # the quick ones first: an error in them shows up before the long build
       - name: Build what check-llvm.sh installs next to LLVM
         run: |
