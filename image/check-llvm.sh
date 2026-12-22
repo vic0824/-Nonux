@@ -71,6 +71,13 @@ sudo "$APK" --root "$ROOT" --initdb --allow-untrusted --no-network \
     echo "ERROR: apk could not install the packages:"; cat "$WORK/apk.txt"; exit 1; }
 grep -o 'Installing [^ ]*' "$WORK/apk.txt" | cut -d' ' -f2 | sort | tr '\n' ' '; echo
 ls "$ROOT" | tr '\n' ' '; echo
+# the C++ runtime must be the one of nonux-libcxx, not one left over from an
+# earlier build of llvm23 (D-40)
+if grep -Eq 'Installing llvm(23)?-runtimes ' "$WORK/apk.txt"; then
+    echo "ERROR: the root has the runtimes of an earlier llvm23: delete the llvm23-runtimes and llvm-runtimes packages of earlier builds from $PKGS, then rebuild chimerautils, llvm23 and llvm with -f (docs/phase-2-root.md)"; exit 1
+fi
+grep -q 'Installing nonux-libcxx ' "$WORK/apk.txt" || {
+    echo "ERROR: nonux-libcxx is not in the root"; exit 1; }
 # mount point for the work directory: the root belongs to root, so bwrap
 # run as a normal user cannot create it
 sudo mkdir -p "$ROOT/w"

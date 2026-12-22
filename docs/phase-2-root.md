@@ -188,8 +188,9 @@ done
 Packages built before this step must be rebuilt (add `-f`): they were
 compiled against Chimera's `<paths.h>`. Delete the `llvm23-runtimes` and
 `llvm-runtimes` packages of earlier builds from
-`packages-nonux/main/x86_64` and build any package again to refresh the
-index: `nonux-libcxx` replaces them (D-40). If a patch of `apk-tools` or
+`packages-nonux/main/x86_64`: `nonux-libcxx` replaces them (D-40). Rebuild
+`chimerautils` with `-f`, and `llvm23` and `llvm` too if you use them: they
+changed without a new version. If a patch of `apk-tools` or
 `ca-certificates` does not apply, the build stops at the patch step: the
 header of each patch says what it changes.
 

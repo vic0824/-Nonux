@@ -968,7 +968,11 @@ started by hand.
 
 **Cons**
 - One more package to keep in step with `llvm23` at each sync:
-  `tools/tests/test_libcxx.py` checks version, checksum and options.
+  `tools/tests/test_libcxx.py` checks version, checksum, patches and
+  options.
+- Programs are compiled with the libc++ headers of Chimera's `llvm23` in the
+  build root (D-27), which can become newer than our library between two
+  syncs; `check-root.sh` looks for C++ symbols that the library lacks.
 - A change that breaks `llvm23` without `/usr` is found only when the LLVM
   workflow is started.
 

@@ -172,6 +172,10 @@ done
 for f in lib/udev/rules.d lib/udev/hwdb.d; do
     if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then fail "the root has /$f (D-35)"; fi
 done
+# of LLVM only the C++ runtime, from nonux-libcxx (D-40)
+if grep -Eq 'Installing (llvm|clang|lld)' "$WORK/apk.txt"; then
+    fail "the root contains LLVM packages (see image/check-root.sh)"
+fi
 # no PAM (D-30): no PAM package, files, modules or helpers
 for p in linux-pam linux-pam-libs linux-pam-base; do
     if sudo "$APK" --root "$ROOT" info -e "$p" >/dev/null 2>&1; then
