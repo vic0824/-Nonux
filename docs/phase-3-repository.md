@@ -32,24 +32,29 @@ system.
 | Job | When | What |
 |-----|------|------|
 | `source` | always | compares the commit with the latest release (`find-published.sh`) |
-| `kernel`, `packages` | on `main`, or if `cports`, `.github/ci` or `boot.yml` differ from the release | build everything |
+| `kernel`, `packages` | on `main`, or if `cports`, `.github/ci` or `boot.yml` or the names of the services differ from the release | build everything; the kernel comes from its cache when its templates and cbuild are the same |
 | `published` | otherwise | downloads the release, checks the signatures, rebuilds `nonux-services` if `services/` or `LICENSE` differ |
 | `boot` | always | `check-root.sh` and `boot-qemu.sh --check` |
-| `publish` | on `main`, after `boot`, if anything differs from the release or the run was started by hand | signs, publishes, boots from the release, marks it as the latest, keeps the newest five |
+| `publish` | on `main`, after `boot`, if anything differs from the release or the run was started by hand | signs, publishes as a prerelease, boots from it, marks it as the latest, keeps the newest five |
 
 The comparison uses `BUILD-INFO`: git's ids of `cports`, `services`,
-`LICENSE`, `.github/ci` and `boot.yml`. A change in the build root (Chimera's
+`LICENSE`, `.github/ci` and `boot.yml`, and of the list of the services'
+names, on which services of other packages (lvm2, mdadm) depend. A change in the build root (Chimera's
 packages, D-27) is not in it: start the workflow by hand on `main` to
-publish new builds of the same sources.
+publish new builds of the same sources (the kernel stays the cached one).
+If `main` has moved on to other packages in the meantime, a run does not
+publish: the later run does.
 
-If the boot from the release fails, the release stays, but is not the
-latest: nothing uses it, and it can be deleted. A run that stops while
-uploading leaves a draft, which only the owner sees.
+If the boot from the release fails, the release stays a prerelease: nothing
+uses it, and the next good run deletes it. A run that stops while uploading
+leaves a draft, which only people with write access see.
 
 ## The key
 
-- Private: secret `PACKAGES_KEY` of the environment `packages`, which allows
-  only the branch `main`; Vic keeps a copy outside GitHub.
+- Private: secret `PACKAGES_KEY` of the environment `packages`, whose
+  settings allow only the branch `main`; Vic keeps a copy outside GitHub. The
+  limit is in the settings of the repository, not in the code: never store
+  the key as a secret of the whole repository, which any branch can read.
 - Public: `cports/main/base-files/files-nonux/keys/nonux-packages.rsa.pub`,
   installed in `/etc/apk/keys`.
 

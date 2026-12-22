@@ -65,12 +65,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          .github/ci/find-published.sh | tee out.txt
+          .github/ci/find-published.sh > out.txt
           # main always builds everything: a release is never made from the
           # packages of an earlier one
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             sed -i 's/^release=.*/release=/' out.txt
           fi
+          cat out.txt
           cat out.txt >> "$GITHUB_OUTPUT"
 
   kernel:
@@ -231,7 +232,6 @@ jobs:
           echo "Packages from $TAG" >> "$GITHUB_STEP_SUMMARY"
           .github/ci/get-published.sh "$TAG" cports/packages-nonux/main/x86_64
 
-      # the other packages must be there: cbuild builds the missing ones.
       # -f, because the version may be the published one
       - name: Build nonux-services
         if: needs.source.outputs.services == '1'
@@ -332,15 +332,30 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      # an old run started again, or overtaken while it built: main now
+      # makes other packages, and the run of that commit publishes them
+      - name: Is this still what main builds?
+        run: |
+          git fetch -q --depth 1 origin main
+          .github/ci/build-info.sh > ours.txt
+          .github/ci/build-info.sh FETCH_HEAD > main.txt
+          if ! diff ours.txt main.txt; then
+            echo "::warning::main has moved on: these packages are not published"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
       - uses: actions/download-artifact@v4
+        if: env.SKIP != '1'
         with:
           path: artifacts
 
       - name: Tools
+        if: env.SKIP != '1'
         run: .github/ci/setup-boot.sh
 
       # the boot job has checked that no package comes twice
       - name: Sign and publish
+        if: env.SKIP != '1'
         env:
           PACKAGES_KEY: ${{ secrets.PACKAGES_KEY }}
         run: |
@@ -353,9 +368,11 @@ jobs:
 
       # as anyone would: apk checks the signatures with the key of base-files
       - name: Boot from the published repository
+        if: env.SKIP != '1'
         run: DISKS=virtio PUBLISHED="$TAG" image/boot-qemu.sh --check
 
       - name: Make it the latest, delete the old ones
+        if: env.SKIP != '1'
         run: |
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --latest
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease=false --latest
           .github/ci/prune-releases.sh 5

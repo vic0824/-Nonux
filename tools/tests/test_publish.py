@@ -26,7 +26,8 @@ case "$1 $2" in
     cat latest ;;
 "api repos/o/r/releases?per_page=100")
     for d in packages-*/; do
-        printf '%s\t%s\n' "$(cat "$d/.published")" "${d%/}"
+        read -r date pre < "$d/.published"
+        printf '%s\t%s\t%s\n' "$date" "${d%/}" "$pre"
     done ;;
 "release download")
     tag=$3; pats=; shift 5
@@ -80,7 +81,13 @@ def repo(tmp_path):
     }
     r = tmp_path / "repo"
     shutil.copytree(CI, r / ".github/ci")
-    for f in ("cports/x", "services/x", "LICENSE", ".github/workflows/boot.yml"):
+    for f in (
+        "cports/x",
+        "services/x",
+        "services/dinit.d/x",
+        "LICENSE",
+        ".github/workflows/boot.yml",
+    ):
         (r / f).parent.mkdir(parents=True, exist_ok=True)
         (r / f).write_text("1\n")
     _run("git", "init", "-q", cwd=r, env=env)
@@ -125,6 +132,7 @@ def test_other_release_is_not_packages(repo):
     [
         ("image/x", {"release": "packages-1", "services": "0", "changed": "0"}),
         ("services/x", {"release": "packages-1", "services": "1", "changed": "1"}),
+        ("services/dinit.d/new", {"release": "", "services": "1", "changed": "1"}),
         ("LICENSE", {"release": "packages-1", "services": "1", "changed": "1"}),
         ("cports/x", {"release": "", "services": "0", "changed": "1"}),
         (".github/ci/x", {"release": "", "services": "0", "changed": "1"}),
@@ -154,12 +162,22 @@ def test_prune(repo):
     r, env, releases = repo
     for n in range(1, 8):
         (releases / f"packages-{n}").mkdir()
-        (releases / f"packages-{n}/.published").write_text(f"2027-01-0{n}")
+        (releases / f"packages-{n}/.published").write_text(
+            f"2027-01-0{n} {'true' if n == 6 else 'false'}\n"
+        )
     (releases / "latest").write_text("packages-1\n")
-    _run(".github/ci/prune-releases.sh", "5", cwd=r, env=env)
+    _run(".github/ci/prune-releases.sh", "4", cwd=r, env=env)
     left = sorted(p.name for p in releases.glob("packages-*"))
-    # the newest five, and the latest one even if it is older
-    assert left == [f"packages-{n}" for n in (1, 3, 4, 5, 6, 7)]
+    # the newest four, without the prerelease 6, and the latest one even if
+    # it is older
+    assert left == [f"packages-{n}" for n in (1, 3, 4, 5, 7)]
+
+
+def test_build_info_missing_path(repo):
+    r, env, _ = repo
+    _run("git", "rm", "-q", "LICENSE", cwd=r, env=env)
+    _commit(r, env)
+    assert _run(".github/ci/build-info.sh", cwd=r, env=env, check=False).returncode
 
 
 @pytest.mark.skipif(not shutil.which("apk"), reason="apk is not installed")

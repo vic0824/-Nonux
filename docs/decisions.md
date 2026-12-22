@@ -1003,7 +1003,8 @@ new set replaces the one before.
 five are kept. Its files never change after it is published.
 - Only the `publish` job of `boot.yml` signs, only on `main`, after the boot
   test. The private key is a secret of the GitHub environment `packages`,
-  which only `main` can use: neither the build jobs nor a branch see it.
+  whose settings allow only `main`: neither the build jobs nor a branch see
+  it.
 - Every package is signed again there, as well as the index: apk refuses a
   package signed only by the throwaway key of its build.
 - A run without `apk-tools` (Alpine's GitLab refusing the runner) is not

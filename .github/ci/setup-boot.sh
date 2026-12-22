@@ -9,10 +9,13 @@ sudo apt-get install -y -qq bubblewrap qemu-system-x86 fdisk \
     e2fsprogs binutils >/dev/null
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# a fixed version and hash, not "latest" with the hash that the same server
+# gives: this program reads the signing key in the publish job
+ver=3.0.8-r0
+sha=c6e14014ec208417892b17a3418ef540fb1a977a23f74edcceda338a1c9fd882
 curl -fsSL -o "$tmp/apk-x86_64.static" \
-    https://repo.chimera-linux.org/apk/latest/apk-x86_64.static
-curl -fsSL -o "$tmp/sums" https://repo.chimera-linux.org/apk/latest/sha256sums.txt
-(cd "$tmp" && grep ' apk-x86_64.static$' sums | sha256sum -c -)
+    "https://repo.chimera-linux.org/apk/$ver/apk-x86_64.static"
+echo "$sha  $tmp/apk-x86_64.static" | sha256sum -c -
 sudo install -m 755 "$tmp/apk-x86_64.static" /usr/local/bin/apk
 # see .github/ci/setup-cbuild.sh
 sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0

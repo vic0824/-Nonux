@@ -1,7 +1,8 @@
 #!/bin/sh
 # Signs the packages in a directory with Nonux's key, makes a signed index
-# and uploads everything as a new GitHub Release (D-41). The release is not
-# marked as the latest: the workflow does that after booting from it.
+# and uploads everything as a new GitHub Release (D-41). The release is a
+# prerelease, which GitHub never takes as the latest: the workflow makes it
+# a full one after booting from it.
 #
 # Usage: .github/ci/publish-packages.sh DIR TAG  (from the root of the
 # repository). Needs apk, GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA and
@@ -51,7 +52,7 @@ Nonux is under development: this is not a release of the system.
 EOF
 # a draft until every file is there
 gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-    --title "$tag" --notes-file "$tmp/notes" --draft --latest=false \
+    --title "$tag" --notes-file "$tmp/notes" --draft --prerelease \
     ./*.apk Packages.adb BUILD-INFO
 # GitHub changes some characters in the names of the files, and apk would
 # then not find them
@@ -59,5 +60,5 @@ find . -maxdepth 1 -type f -printf '%f\n' | sort > "$tmp/ours"
 gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets \
     --jq '.assets[].name' | sort > "$tmp/theirs"
 diff "$tmp/ours" "$tmp/theirs" || fail "the files of the release are not those uploaded"
-gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false --latest=false
+gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
 echo "published $tag: $(ls ./*.apk | wc -l) packages"
