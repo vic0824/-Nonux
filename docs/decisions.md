@@ -980,6 +980,45 @@ started by hand.
 `base-cbuild` depends on `llvm-runtimes`: the phase that gives the build
 root our layout has to change that too.
 
+### D-41 — Published packages: a signed release for each build of `main` (22 December 2026)
+
+**Status:** taken (Vic, 22 December 2026).
+
+**Context.** Phase 3, point 2 (`phase-3-plan.md`): the packages built from
+`main` are published as a signed apk repository in GitHub Releases, and CI
+boots from it when `cports` has not changed. The point left open how each
+new set replaces the one before.
+
+**Options**
+- *A new release for each build.* Sets never mix, and the older ones stay
+  for going back; old releases must be deleted.
+- *One release, replaced in place.* One fixed address and nothing to
+  delete; but a download during an update can mix two builds. apk 3.0.8
+  does not notice: tested, it installs a package replaced by another build
+  with the same version and key without a word.
+- *GitHub Pages.* A usual repository address, updated all at once; at most
+  1 GB, about 100 GB of downloads a month, and no going back.
+
+**Decision.** A new release for each build, `packages-DATE-RUN`; the newest
+five are kept. Its files never change after it is published.
+- Only the `publish` job of `boot.yml` signs, only on `main`, after the boot
+  test. The private key is a secret of the GitHub environment `packages`,
+  which only `main` can use: neither the build jobs nor a branch see it.
+- Every package is signed again there, as well as the index: apk refuses a
+  package signed only by the throwaway key of its build.
+- A run without `apk-tools` (Alpine's GitLab refusing the runner) is not
+  published.
+- The release becomes the latest only after an image installed from it, with
+  the signatures checked, has booted.
+- `base-files` has the public key, in `/etc/apk/keys`. The image names no
+  repository until there is a network (phase 4).
+
+**Cons**
+- A key to keep safe, and to replace if it leaks
+  ([`phase-3-repository.md`](phase-3-repository.md)).
+- Two builds of the same version differ (time, build root): a release says
+  which commit it was built from, not that anyone can rebuild it identical.
+
 ---
 
 ## Proposals from the VibeOS comparison (4 December 2026)
