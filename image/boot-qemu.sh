@@ -38,6 +38,11 @@
 #   ROOT_PASSWORD  root's password in the image (default nonux)
 #   INIT=/bin/sh   boot with init=/bin/sh, as in step 2, without --check
 #   WITHOUT_APK=1  leave out apk-tools, as in check-root.sh
+#   PUBLISHED      install the published packages (D-41,
+#                  docs/phase-3-repository.md) instead of those built in
+#                  cports, which then need not exist: "latest", or the tag of
+#                  a release (packages-...). apk downloads them and checks
+#                  their signatures with the public key in base-files
 # sudo is used to install into the root with apk, to set root's password
 # with chpasswd inside the root, and to read the root (it belongs to root)
 # when the disk image is made.
@@ -97,8 +102,21 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
-ls "$REPO/$ARCH"/linux-nonux-[0-9]*.apk >/dev/null 2>&1 ||
-    fail "linux-nonux is not in $REPO/$ARCH: build it first (see the top of this script)"
+KEYS="$CPORTS/main/base-files/files-nonux/keys"
+RELEASES=https://github.com/vic0824/-Nonux/releases
+case "${PUBLISHED:-}" in
+    '')
+        ls "$REPO/$ARCH"/linux-nonux-[0-9]*.apk >/dev/null 2>&1 ||
+            fail "linux-nonux is not in $REPO/$ARCH: build it first (see the top of this script)"
+        set -- --allow-untrusted --no-network --repository "$REPO" ;;
+    latest|packages-*)
+        [ -f "$KEYS/nonux-packages.rsa.pub" ] || fail "no public key in $KEYS"
+        url="$RELEASES/download/$PUBLISHED"
+        [ "$PUBLISHED" != latest ] || url="$RELEASES/latest/download"
+        # no --allow-untrusted: a package not signed with our key is an error
+        set -- --keys-dir "$KEYS" --no-cache --repository "$url/Packages.adb" ;;
+    *) fail "PUBLISHED: latest, or the tag of a release (packages-...)" ;;
+esac
 
 echo "== 1. Root with apk alone: $ROOT"
 TOP='base-files base-shells musl chimerautils linux-nonux nonux-services'
@@ -106,8 +124,7 @@ TOP='base-files base-shells musl chimerautils linux-nonux nonux-services'
 sudo rm -rf "$ROOT"
 sudo mkdir -p "$ROOT"
 # shellcheck disable=SC2086
-sudo "$APK" --root "$ROOT" --initdb --allow-untrusted --no-network \
-    --repository "$REPO" --arch "$ARCH" add $TOP >"$WORK/apk.txt" 2>&1 || {
+sudo "$APK" --root "$ROOT" --initdb "$@" --arch "$ARCH" add $TOP >"$WORK/apk.txt" 2>&1 || {
     echo "ERROR: apk could not install the packages:"; cat "$WORK/apk.txt"; exit 1; }
 if grep -Ei 'error|warning' "$WORK/apk.txt"; then
     fail "apk reported problems (above)"
