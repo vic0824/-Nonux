@@ -235,6 +235,15 @@ done
 ls -d "$ROOT"/etc/tmpfiles.d/* "$ROOT"/etc/sysusers.d/* | sed "s|$ROOT||" | tr '\n' ' '; echo
 [ ! -d "$ROOT/lib/tmpfiles.d" ] || fail "/lib/tmpfiles.d exists"
 
+# apk in the image accepts packages signed with Nonux's key and no other
+# (D-41), and names no repository until there is a network (phase 4)
+cmp "$ROOT/etc/apk/keys/nonux-packages.rsa.pub" \
+    "$CPORTS/main/base-files/files-nonux/keys/nonux-packages.rsa.pub" ||
+    fail "/etc/apk/keys has not Nonux's public key"
+[ "$(ls "$ROOT/etc/apk/keys")" = nonux-packages.rsa.pub ] ||
+    fail "other keys in /etc/apk/keys: $(ls "$ROOT/etc/apk/keys" | tr '\n' ' ')"
+[ ! -e "$ROOT/lib/apk/keys" ] || fail "/lib/apk/keys exists: the keys belong only in /etc"
+
 no_forbidden
 
 if [ "$WITHOUT_APK" = 1 ]; then
