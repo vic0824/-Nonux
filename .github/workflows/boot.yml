@@ -9,13 +9,21 @@
 # Everything else is built at every run. The image has no part of LLVM but
 # the C++ runtime, built by nonux-libcxx in a minute or two (D-40); LLVM
 # itself is an optional package with its own workflow, llvm.yml.
+#
+# Published packages (D-41, docs/phase-3-repository.md): on main, once the
+# image has booted, the publish job signs the packages and makes a release of
+# them. Elsewhere, a commit with the cports and the build scripts of the
+# latest release takes the packages from it, checking their signatures, and
+# builds only nonux-services, if services/ changed.
 name: Boot
 
 on:
+  # on main, also publishes the packages again
   workflow_dispatch:
   push:
     paths:
       - "cports"
+      - "LICENSE"
       - "services/**"
       - "image/**"
       - ".github/ci/**"
@@ -23,6 +31,7 @@ on:
   pull_request:
     paths:
       - "cports"
+      - "LICENSE"
       - "services/**"
       - "image/**"
       - ".github/ci/**"
@@ -41,7 +50,33 @@ env:
   CBUILD_TARGET_PREFIX: /
 
 jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.find.outputs.release }}
+      services: ${{ steps.find.outputs.services }}
+      changed: ${{ steps.find.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for published packages
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/ci/find-published.sh > out.txt
+          # main always builds everything: a release is never made from the
+          # packages of an earlier one
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            sed -i 's/^release=.*/release=/' out.txt
+          fi
+          cat out.txt
+          cat out.txt >> "$GITHUB_OUTPUT"
+
   kernel:
+    needs: source
+    if: needs.source.outputs.release == ''
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
@@ -74,8 +109,13 @@ jobs:
           retention-days: 7
 
   packages:
+    needs: source
+    if: needs.source.outputs.release == ''
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    outputs:
+      # 1: without apk-tools and ca-certificates, not to be published
+      partial: ${{ steps.alpine.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -159,8 +199,67 @@ jobs:
           path: out/
           retention-days: 7
 
+  # the packages of the latest release, kernel included, instead of the two
+  # jobs above
+  published:
+    needs: source
+    if: needs.source.outputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SERVICES: ${{ needs.source.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      # cbuild trusts the keys in cports/etc/apk/keys
+      - name: Set up cbuild
+        if: needs.source.outputs.services == '1'
+        run: |
+          cp cports/main/base-files/files-nonux/keys/*.pub cports/etc/apk/keys/
+          .github/ci/setup-cbuild.sh
+
+      - name: Set up apk
+        if: needs.source.outputs.services != '1'
+        run: .github/ci/setup-boot.sh
+
+      - name: Download the packages and check their signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.source.outputs.release }}
+        run: |
+          echo "Packages from $TAG" >> "$GITHUB_STEP_SUMMARY"
+          .github/ci/get-published.sh "$TAG" cports/packages-nonux/main/x86_64
+
+      # -f, because the version may be the published one
+      - name: Build nonux-services
+        if: needs.source.outputs.services == '1'
+        run: |
+          cd cports
+          mkdir ../old
+          mv packages-nonux/main/x86_64/nonux-services-[0-9]*.apk ../old/
+          ./cbuild -f -r packages-nonux pkg main/nonux-services
+          ls packages-nonux/main/x86_64/nonux-services-[0-9]*.apk
+
+      - name: Gather the packages
+        run: |
+          mkdir out
+          cp cports/packages-nonux/main/x86_64/*.apk out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: out/
+          retention-days: 7
+
   boot:
-    needs: [kernel, packages]
+    needs: [source, kernel, packages, published]
+    # either the first two jobs ran or the third; the others are skipped
+    if: >-
+      !cancelled() && needs.source.result == 'success' &&
+      (needs.published.result == 'success' ||
+      (needs.kernel.result == 'success' && needs.packages.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -185,23 +284,7 @@ jobs:
           find artifacts -name '*.apk' -exec mv -t cports/packages-nonux/main/x86_64 {} +
 
       - name: Tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap qemu-system-x86 fdisk \
-            e2fsprogs binutils >/dev/null
-          curl -fsSLO https://repo.chimera-linux.org/apk/latest/apk-x86_64.static
-          curl -fsSL https://repo.chimera-linux.org/apk/latest/sha256sums.txt |
-            grep ' apk-x86_64.static$' | sha256sum -c -
-          sudo install -m 755 apk-x86_64.static /usr/local/bin/apk
-          # see .github/ci/setup-cbuild.sh
-          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo aa-teardown >/dev/null 2>&1 || :
-          # KVM for the boots, when the runner has it
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-            sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm || :
-          ls -l /dev/kvm || :
+        run: .github/ci/setup-boot.sh
 
       - name: Index of the packages
         run: |
@@ -224,3 +307,72 @@ jobs:
           ls cports/packages-nonux/main/x86_64/apk-tools-[0-9]*.apk >/dev/null 2>&1 ||
             export WITHOUT_APK=1
           image/boot-qemu.sh --check
+
+  # Only here is the signing key: a secret of the environment "packages",
+  # which GitHub gives to runs on main alone. Nothing is built in this job.
+  publish:
+    needs: [source, packages, boot]
+    if: >-
+      !cancelled() && needs.boot.result == 'success' &&
+      github.repository == 'vic0824/-Nonux' &&
+      github.ref == 'refs/heads/main' &&
+      needs.packages.result == 'success' &&
+      needs.packages.outputs.partial == '0' &&
+      (needs.source.outputs.changed == '1' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: packages
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+
+      # an old run started again, or overtaken while it built: main now
+      # makes other packages, and the run of that commit publishes them
+      - name: Is this still what main builds?
+        run: |
+          git fetch -q --depth 1 origin main
+          .github/ci/build-info.sh > ours.txt
+          .github/ci/build-info.sh FETCH_HEAD > main.txt
+          if ! diff ours.txt main.txt; then
+            echo "::warning::main has moved on: these packages are not published"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          path: artifacts
+
+      - name: Tools
+        if: env.SKIP != '1'
+        run: .github/ci/setup-boot.sh
+
+      # the boot job has checked that no package comes twice
+      - name: Sign and publish
+        if: env.SKIP != '1'
+        env:
+          PACKAGES_KEY: ${{ secrets.PACKAGES_KEY }}
+        run: |
+          mkdir repo
+          find artifacts -name '*.apk' -exec mv -n -t repo {} +
+          tag="packages-$(date -u +%Y%m%d)-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          .github/ci/publish-packages.sh repo "$tag"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "Published [$tag](https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
+
+      # as anyone would: apk checks the signatures with the key of base-files
+      - name: Boot from the published repository
+        if: env.SKIP != '1'
+        run: DISKS=virtio PUBLISHED="$TAG" image/boot-qemu.sh --check
+
+      - name: Make it the latest, delete the old ones
+        if: env.SKIP != '1'
+        run: |
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease=false --latest
+          .github/ci/prune-releases.sh 5

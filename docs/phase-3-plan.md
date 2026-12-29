@@ -104,6 +104,9 @@ package build.
 packages as a GitHub Release, key as an Actions secret; PRs that do not
 touch `cports` boot from it.
 
+**Result:** [`phase-3-repository.md`](phase-3-repository.md); a new release
+for each build instead of a single `packages-latest` (D-41).
+
 ### Point 3 — The forbidden-path tracer (D-23, second half)
 
 The boot check fails today only if something visibly breaks. The tracer
