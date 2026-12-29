@@ -127,19 +127,9 @@ jobs:
       - name: Fetch musl's source from a mirror
         run: .github/ci/fetch-musl-source.sh
 
-      # Alpine's GitLab refuses GitHub's runners now and then (HTTP 418):
-      # once fetched and checked, the two tarballs are kept in the cache,
-      # keyed by the templates that name their version and sha256
-      # (saved right after the fetch, even if a later step fails)
-      - uses: actions/cache/restore@v4
-        id: alpine-sources
-        with:
-          path: |
-            cports/sources/ca-certificates-*
-            cports/sources/apk-tools-*
-          key: alpine-sources-${{ hashFiles('cports/main/ca-certificates/template.py', 'cports/main/apk-tools/template.py') }}
-
-      # If GitLab refuses every try, the run goes on without apk-tools and
+      # GitLab refuses GitHub's runners, so the two tarballs are kept in
+      # .github/sources. If one is missing there and GitLab refuses every
+      # try, the run goes on without apk-tools and
       # ca-certificates (WITHOUT_APK=1 in the checks), with a warning
       - name: Fetch the sources hosted on Alpine's GitLab
         id: alpine
@@ -150,14 +140,6 @@ jobs:
             echo "::warning::Alpine's GitLab refused the runner: apk-tools and ca-certificates are left out of this run (WITHOUT_APK=1)"
             echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
-
-      - uses: actions/cache/save@v4
-        if: steps.alpine-sources.outputs.cache-hit != 'true' && steps.alpine.outputs.skip == '0'
-        with:
-          path: |
-            cports/sources/ca-certificates-*
-            cports/sources/apk-tools-*
-          key: ${{ steps.alpine-sources.outputs.cache-primary-key }}
 
       # the basic root (docs/phase-2-root.md) and the boot services with
       # what they need (docs/phase-2-services.md)
@@ -376,3 +358,16 @@ jobs:
         run: |
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease=false --latest
           .github/ci/prune-releases.sh 5
+
+  # otherwise a green run on main would hide that nothing was published
+  not-published:
+    needs: [source, packages, boot]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.packages.outputs.partial == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error::nothing was published: the sources of apk-tools or ca-certificates are missing (docs/phase-3-repository.md)"
+          exit 1

@@ -55,8 +55,8 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `.github/workflows/boot.yml` — builds the packages of the image (kernel
   cached) and runs `check-root.sh` and `boot-qemu.sh --check` on
   GitHub; `.github/ci/setup-cbuild.sh` prepares the runner and
-  `.github/ci/fetch-alpine-sources.sh` fetches the sources that Alpine's
-  GitLab refuses to give cbuild, `.github/ci/fetch-musl-source.sh` musl's
+  `.github/ci/fetch-alpine-sources.sh` takes the sources that Alpine's
+  GitLab refuses to give cbuild from `.github/sources`, `.github/ci/fetch-musl-source.sh` musl's
   from a mirror (musl's server is unreliable). On `main` it also signs the
   packages and publishes them as a GitHub Release; elsewhere it takes them
   from the latest release when `cports` and the build scripts are the same

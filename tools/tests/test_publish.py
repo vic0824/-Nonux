@@ -6,8 +6,10 @@ latest one in the file `latest`. Signing needs apk, so that test is skipped
 where there is none.
 """
 
+import hashlib
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -233,3 +235,19 @@ def test_sign_and_publish(repo, tmp_path):
     _run(*get, r / "got3", cwd=r, env=env)
     bad.unlink()
     assert _run(*get, r / "got4", cwd=r, env=env, check=False).returncode != 0
+
+
+@pytest.mark.parametrize("pkg", ["apk-tools", "ca-certificates"])
+def test_kept_sources(pkg):
+    """.github/sources has the version of the templates: Alpine's GitLab
+    refuses GitHub's runners (docs/phase-3-repository.md)."""
+    template = (ROOT / f"cports/main/{pkg}/template.py").read_text()
+
+    def field(name):
+        return re.search(rf'^{name} = "(.*)"$', template, re.MULTILINE).group(1)
+
+    tag = ("v" if pkg == "apk-tools" else "") + field("pkgver")
+    names = [p.name for p in (ROOT / ".github/sources").glob(f"{pkg}-*")]
+    assert names == [f"{pkg}-{tag}.tar.gz"], "docs/phase-3-repository.md says how"
+    data = (ROOT / ".github/sources" / names[0]).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == field("sha256")
