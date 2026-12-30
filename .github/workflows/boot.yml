@@ -27,6 +27,7 @@ on:
       - "services/**"
       - "image/**"
       - ".github/ci/**"
+      - ".github/sources/**"
       - ".github/workflows/boot.yml"
   pull_request:
     paths:
@@ -35,6 +36,7 @@ on:
       - "services/**"
       - "image/**"
       - ".github/ci/**"
+      - ".github/sources/**"
       - ".github/workflows/boot.yml"
 
 permissions:

@@ -60,8 +60,8 @@ against the sha256 in the templates, as if it had downloaded them.
 When a sync changes the version of one of the two,
 `tools/tests/test_publish.py` fails until the new tarball is there: download
 it with a browser from the address in the template (`source`), replace the
-old file and commit it. A run on `main` without them fails instead of
-publishing.
+old file and commit it. On `main`, a run without them, which GitLab
+refuses too, fails instead of publishing (job `not-published`).
 
 ## The key
 

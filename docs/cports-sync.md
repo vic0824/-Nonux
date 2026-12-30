@@ -65,6 +65,8 @@ Run from `cports/`, with a full enough history (`git fetch
 4. **Quick checks**: `./cbuild lint main/<package>` for the packages of the
    image, with `CBUILD_TARGET_PREFIX=/`; in this repository, with the
    submodule on the new commit, `python3 -m pytest -q tools`.
+   If `apk-tools` or `ca-certificates` has a new version, its source goes
+   into `.github/sources` ([`phase-3-repository.md`](phase-3-repository.md)).
 
 5. **Build and boot on GitHub.** Commit the submodule and push the branch:
    the Boot workflow rebuilds everything. A sync always changes
