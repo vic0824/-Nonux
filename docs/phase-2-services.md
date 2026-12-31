@@ -228,6 +228,8 @@ Fixes the runs needed on GitHub, none of them in Nonux's own code paths:
   five times, the checked tarballs are kept in an Actions cache, and when
   GitLab refuses every try the run goes on without apk-tools and
   ca-certificates (`WITHOUT_APK=1`), with a warning.
+  Since 30 December 2026 the tarballs are kept in `.github/sources`, not in
+  the cache ([`phase-3-repository.md`](phase-3-repository.md)).
 - dinit's `pseudo-cycle` test timed out once under load: a package is
   built a second time after a failure.
 - apk reads a local repository's index as `APKINDEX.tar.gz`: the boot job

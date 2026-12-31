@@ -1,11 +1,10 @@
 #!/bin/sh
 # Fetch the sources hosted on gitlab.alpinelinux.org into cports/sources/
-# before cbuild runs. The GitLab instance answers cbuild's fetcher (Python
-# urllib) with "HTTP 418 I'm a teapot" from GitHub runners, so the tarballs
-# are fetched with curl, or rebuilt from a git clone, with a few tries
-# spread over minutes (GitLab's refusals come and go); the workflow keeps
-# them in a cache once they are right. The sha256 is read from the template and checked here; cbuild
-# checks it again.
+# before cbuild runs. The GitLab instance answers GitHub's runners with
+# "HTTP 418 I'm a teapot", so the tarballs are kept in .github/sources
+# (docs/phase-3-repository.md). One that is not there is fetched with curl,
+# or rebuilt from a git clone, with a few tries spread over minutes. The
+# sha256 is read from the template and checked here; cbuild checks it again.
 set -eu
 
 cd "$(dirname "$0")/../../cports"
@@ -18,7 +17,12 @@ fetch_once() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
     file="$repo-$tag.tar.gz"
     dir="sources/$pkg-$ver"
     mkdir -p "$dir"
-    # already there (from the cache) and right: nothing to do
+    kept="../.github/sources/$file"
+    if [ -f "$kept" ] && echo "$sha  $kept" | sha256sum -c -; then
+        cp "$kept" "$dir/$file"
+        return 0
+    fi
+    # already there and right: nothing to do
     if [ -f "$dir/$file" ] && echo "$sha  $dir/$file" | sha256sum -c - >/dev/null 2>&1; then
         echo "$dir/$file: already present"
         return 0
@@ -55,7 +59,7 @@ fetch_once() { # <pkgname> <repo> <tag> (@VER@ is replaced by pkgver)
     return 1
 }
 
-# GitLab's refusals come and go: up to 5 tries, 2 minutes apart
+# up to 5 tries, 2 minutes apart
 fetch() {
     n=1
     until fetch_once "$@"; do

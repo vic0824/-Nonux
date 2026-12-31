@@ -49,6 +49,20 @@ If the boot from the release fails, the release stays a prerelease: nothing
 uses it, and the next good run deletes it. A run that stops while uploading
 leaves a draft, which only people with write access see.
 
+## The sources of apk-tools and ca-certificates
+
+Both are only on Alpine's GitLab, which refuses GitHub's runners (HTTP 418):
+the first run on `main`, on 29 December 2026, built and booted the image but
+had to leave out apk, so it published nothing. No mirror tried has the same
+files, so the tarballs are kept in `.github/sources`. cbuild checks them
+against the sha256 in the templates, as if it had downloaded them.
+
+When a sync changes the version of one of the two,
+`tools/tests/test_publish.py` fails until the new tarball is there: download
+it with a browser from the address in the template (`source`), replace the
+old file and commit it. On `main`, a run without them, which GitLab
+refuses too, fails instead of publishing (job `not-published`).
+
 ## The key
 
 - Private: secret `PACKAGES_KEY` of the environment `packages`, whose
