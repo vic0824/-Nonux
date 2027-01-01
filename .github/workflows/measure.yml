@@ -51,7 +51,11 @@ jobs:
       # bash, for its pipefail
       - name: Tables
         shell: bash
-        run: image/measure/report.py results.json --print | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          image/measure/report.py results.json --print | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::group::results.json"
+          cat results.json
+          echo "::endgroup::"
 
       - uses: actions/upload-artifact@v4
         if: "!cancelled()"
