@@ -202,7 +202,7 @@ Checks on the specification and tools:
 
 ```sh
 python3 -m pytest -q tools
-ruff check tools
+ruff check tools image
 mandoc -Tlint -Wwarning docs/man/hier.7
 ```
 

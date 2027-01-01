@@ -27,6 +27,10 @@
 #   (no LVM: an optional package, D-36), and checks that later boots
 #   assemble, check and mount it, also with one of the two RAID disks wiped
 #   (the array runs degraded).
+#   Every boot that --check powers off is traced from before init to the
+#   end, and so is one more with a list of everyday commands: a lookup of
+#   /usr or another forbidden path that is not in image/trace/allow.toml
+#   is an error (D-23, docs/phase-3-tracer.md).
 #
 # Environment:
 #   DISKS          disk types to try: virtio sata ide nvme usb scsi (default
@@ -37,6 +41,8 @@
 #   BOOT_TIMEOUT   seconds to wait for each step of a boot (default 300)
 #   ROOT_PASSWORD  root's password in the image (default nonux)
 #   INIT=/bin/sh   boot with init=/bin/sh, as in step 2, without --check
+#   TRACE=1        trace a boot without --check too; in it,
+#                  `sh /root/nonux-trace usr sbin ...` prints the lookups
 #   WITHOUT_APK=1  leave out apk-tools, as in check-root.sh
 #   PUBLISHED      install the published packages (D-41,
 #                  docs/phase-3-repository.md) instead of those built in
@@ -55,11 +61,12 @@ PATH="$PATH:/sbin:/usr/sbin"
 CHECK=0
 if [ "${1:-}" = --check ]; then CHECK=1; shift; fi
 for t in qemu-system-x86_64 sfdisk mkfs.ext4 dumpe2fs tune2fs debugfs mkswap \
-    truncate dd sudo chroot; do
+    truncate dd sudo chroot python3; do
     command -v "$t" >/dev/null ||
-        fail "$t is needed (qemu-system-x86, fdisk, e2fsprogs, util-linux, coreutils, sudo)"
+        fail "$t is needed (qemu-system-x86, fdisk, e2fsprogs, util-linux, coreutils, sudo, python3)"
 done
 
+TRACE_DIR="$(cd "$(dirname "$0")/trace" && pwd)"
 CPORTS="$(cd "${1:-$(dirname "$0")/../cports}" && pwd)"
 REPO="$CPORTS/packages-nonux/main"
 ARCH=x86_64
@@ -248,6 +255,10 @@ echo nlmon | sudo tee "$ROOT/etc/modules-load.d/nonux-check.conf" >/dev/null
 sudo install -d -m 700 "$ROOT/var/lib/seedrng"
 sudo dd if=/dev/urandom of="$ROOT/var/lib/seedrng/seed.no-credit" bs=32 count=1 status=none
 sudo chmod 400 "$ROOT/var/lib/seedrng/seed.no-credit"
+# the two scripts of the forbidden-path tracer
+for f in trace smoke; do
+    sudo install -m 600 "$TRACE_DIR/guest-$f.sh" "$ROOT/root/nonux-$f"
+done
 
 echo "== 2. Disk image: GPT with the root, /home and swap: $IMG"
 # 1 MiB of GPT and alignment before the partitions, 33 sectors after them
@@ -314,6 +325,18 @@ CMDLINE="root=PARTUUID=$PARTUUID rootfstype=ext4 rootwait ro console=ttyS0 panic
 # with --check, only warnings and worse on the console: later kernel
 # messages would otherwise land in the middle of the shell's answers
 CHECK_CMDLINE="$CMDLINE loglevel=4"
+# The forbidden-path tracer (docs/phase-3-tracer.md): a probe on each of the
+# kernel's two functions that look a name up in a directory, set before init
+# starts. "name" is the rest of the path from that name on. trace_event=
+# names no event: it makes the kernel give the buffer its full size. tp_printk
+# lets guest-trace.sh send the events to the console later. In these options
+# commas stand for spaces, and $comm is the kernel's.
+# shellcheck disable=SC2016
+ARGS='name=name->name:string,parent=parent->d_name.name:string,up=parent->d_parent->d_name.name:string,dev=parent->d_sb->s_id:string,comm=$comm:string'
+TRACE_CMDLINE="trace_buf_size=32M trace_event=kprobes: tp_printk tp_printk_stop_on_boot kprobe_event=p:lk_rcu,__d_lookup_rcu,$ARGS;p:lk,__d_lookup,$ARGS"
+CHECK_CMDLINE="$CHECK_CMDLINE $TRACE_CMDLINE"
+[ "${TRACE:-0}" != 1 ] || CMDLINE="$CMDLINE $TRACE_CMDLINE"
+mkdir "$WORK/traces"
 # the RTC of the next start_qemu (empty: the host's time); and the time
 # before any boot of this run, which the clock check compares with
 QEMU_RTC=
@@ -437,8 +460,13 @@ login_root() {
     wait_for "NONUX-SHELL-42" 'echo NONUX-SHELL-$((6 * 7))'
 }
 
-# Powers the system off from the shell and waits for QEMU to quit
+# Powers the system off from the shell and waits for QEMU to quit; the
+# tracer reports first, and goes on to the console. The log is kept for
+# path_trace.py
+boots=0
 power_off() {
+    send "sh /root/nonux-trace $FORBIDDEN"
+    wait_for "TRACE-END-42"
     send poweroff
     n=0
     while kill -0 "$QPID" 2>/dev/null; do
@@ -451,6 +479,8 @@ power_off() {
     if grep -q "Kernel panic" "$WORK/out"; then
         cat "$WORK/out"; fail "kernel panic during the boot or the power off"
     fi
+    boots=$((boots + 1))
+    cp "$WORK/out" "$WORK/traces/boot-$boots-$d"
 }
 
 # The RAID array and the filesystem on it, as the running system sees them
@@ -507,7 +537,7 @@ for d in $DISKS; do
     login_root
     # one line: the shell may read it before all of it has arrived
     # PID 1's program: its comm is "init", the name the kernel ran
-    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(test -e /usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) modsvc=\$(dinitctl is-started modules-early >/dev/null && dinitctl is-started modules >/dev/null && echo started || echo no) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) rng=\$(dinitctl is-started rng >/dev/null && echo started || echo no) seeded=\$(dinitctl catlog rng | grep -c '^Seeding ') seed=\$(test -s /var/lib/seedrng/seed.credit -o -s /var/lib/seedrng/seed.no-credit && echo saved || echo none) lo=\$(test \$((\$(cat /sys/class/net/lo/flags) & 1)) = 1 && echo up || echo down) lo4=\$(grep -q '^ *|-- 127.0.0.1\$' /proc/net/fib_trie && echo yes || echo no) lo6=\$(grep -q '^0*1 .* lo\$' /proc/net/if_inet6 && echo yes || echo no) machineid=\$(test -e /etc/machine-id -o -L /etc/machine-id && echo yes || echo no) os=\$(. /etc/os-release && echo \$ID) user=\$(id -un) END\$((1 + 1)); rm -f /var/lib/seedrng/seed.credit /var/lib/seedrng/seed.no-credit"
+    send "echo R:init=\$(readlink /proc/1/exe) kver=\$(uname -r) usr=\$(ls / | grep -qx usr && echo yes || echo no) root=\$(test -b $DEV && echo $DEV || echo none) mods=\$(test -f /lib/modules/\$(uname -r)/modules.dep && echo yes || echo no) devnodes=\$(test -c /dev/fuse && test -c /dev/net/tun && test -c /dev/loop-control && echo yes || echo no) nlmon=\$(grep -c '^nlmon ' /proc/modules) rw=\$(echo w > /nonux-rw-test && cat /nonux-rw-test && rm /nonux-rw-test) run=\$(grep -c '^tmpfs /run tmpfs' /proc/mounts) host=\$(hostname) poweroff=\$(cat /proc/sys/kernel/poweroff_cmd) wtmp=\$(test -f /var/log/wtmp && echo yes || echo no) home=\$(grep -c '^/dev/[^ ]* /home ext4 rw' /proc/mounts) swap=\$(grep -c '^/dev/[^ ]* *partition' /proc/swaps) data=\$(cat /mnt/witness 2>/dev/null || echo none) modsvc=\$(dinitctl is-started modules-early >/dev/null && dinitctl is-started modules >/dev/null && echo started || echo no) udevd=\$(dinitctl is-started udevd >/dev/null && echo started || echo no) bypartuuid=\$(readlink -f /dev/disk/by-partuuid/$PARTUUID_LC) system=\$(dinitctl is-started system >/dev/null && echo started || echo no) rng=\$(dinitctl is-started rng >/dev/null && echo started || echo no) seeded=\$(dinitctl catlog rng | grep -c '^Seeding ') seed=\$(test -s /var/lib/seedrng/seed.credit -o -s /var/lib/seedrng/seed.no-credit && echo saved || echo none) lo=\$(test \$((\$(cat /sys/class/net/lo/flags) & 1)) = 1 && echo up || echo down) lo4=\$(grep -q '^ *|-- 127.0.0.1\$' /proc/net/fib_trie && echo yes || echo no) lo6=\$(grep -q '^0*1 .* lo\$' /proc/net/if_inet6 && echo yes || echo no) machineid=\$(test -e /etc/machine-id -o -L /etc/machine-id && echo yes || echo no) os=\$(. /etc/os-release && echo \$ID) user=\$(id -un) END\$((1 + 1)); rm -f /var/lib/seedrng/seed.credit /var/lib/seedrng/seed.no-credit"
     wait_for "END2"
     res="$(tr -d '\r' < "$WORK/out" | sed -n 's/.*R:\(init=.*END2\).*/\1/p' | tail -1)"
     echo "   $res"
@@ -696,9 +726,27 @@ wait_for "RESTORED-1-0-9"
 power_off
 echo "   root's password is back, toor is gone; powered off"
 
+step=$((step + 1))
+echo "== $step. Everyday commands, traced (image/trace/guest-smoke.sh)"
+start_qemu
+login_root
+send "sh /root/nonux-smoke"
+wait_for "SMOKE-END-42"
+if ! grep -q "SMOKE-END-42 failed=0\." "$WORK/out"; then
+    grep SMOKE- "$WORK/out"; fail "everyday commands failed (above)"
+fi
+power_off
+mv "$WORK/traces/boot-$boots-$d" "$WORK/traces/everyday-commands"
+
+step=$((step + 1))
+echo "== $step. Lookups of /usr and the other forbidden paths in all these boots"
+python3 "$TRACE_DIR/path_trace.py" "$WORK"/traces/* ||
+    fail "forbidden paths looked up, or a trace that proves nothing (above): fix the program, or list it with a reason in image/trace/allow.toml"
+
 echo "== All good: the kernel mounted the root and started dinit by itself, our"
 echo "   services checked the filesystems, assembled the RAID array (also"
 echo "   degraded), mounted /home and /mnt, turned on swap and brought the"
 echo "   system up to a login prompt, root logged in (not with an empty password)"
-echo "   and the power off left the filesystems clean, from: $DISKS. The disk image stays in"
+echo "   and the power off left the filesystems clean, from: $DISKS; nothing"
+echo "   looked up a forbidden path that is not in the allow-list. The disk image stays in"
 echo "   $IMG; boot it by hand with image/boot-qemu.sh (without --check)."
