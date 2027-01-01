@@ -1,0 +1,78 @@
+# Measures Nonux and plain Chimera (D-25, docs/measurements.md) with
+# image/measure.sh: after each green Boot on main, which has then published
+# the packages, and by hand. When a number has left its range it opens a pull
+# request with the new tables, or updates the one that is open. On a pull
+# request that changes the measuring itself, it only measures.
+name: Measure
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Boot]
+    branches: [main]
+    types: [completed]
+  pull_request:
+    paths:
+      - "image/measure.sh"
+      - "image/measure/**"
+      - ".github/workflows/measure.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Tools
+        run: |
+          .github/ci/setup-boot.sh
+          sudo apt-get install -y -qq cpio zstd >/dev/null
+
+      - name: Measure
+        run: image/measure.sh -o results.json
+
+      - name: Tables
+        run: image/measure/report.py results.json --print | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: measurements
+          path: |
+            results.json
+            ~/.cache/nonux/measure/*/trace.txt
+            ~/.cache/nonux/measure/*/console.txt
+          retention-days: 30
+
+  # the only job that may write, and it runs nothing of what was measured
+  propose:
+    needs: measure
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: measurements
+          path: measured
+
+      - name: Pull request, if a number left its range
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/ci/propose-measurements.sh "$(find measured -name results.json)"

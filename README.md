@@ -69,6 +69,15 @@ every sync with Chimera means carrying patches. Nonux is not meant to
 replace Debian or Fedora for most people. It is for those who value
 simplicity and clarity over compatibility.
 
+## The numbers
+
+<!-- measurements:begin -->
+<!-- measurements:end -->
+
+The systems do not do the same things: Nonux has no networking, SSH or logs
+yet, for example. What is compared, and how:
+[`docs/measurements.md`](docs/measurements.md).
+
 ## The layout
 
 There is no `/usr`. Everything is installed with prefix `/`:

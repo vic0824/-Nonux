@@ -22,7 +22,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mandoc
+          sudo apt-get install -y -qq mandoc cpio zstd
           pip install -q pytest ruff
           # apk, for tools/tests/test_publish.py
           .github/ci/setup-boot.sh
