@@ -7,6 +7,8 @@
 #
 # Usage: sh nonux-trace FORBIDDEN...   (without the first /, e.g. usr var/run)
 set -u
+# names are bytes: in a UTF-8 locale grep skips the lines that are not UTF-8
+export LC_ALL=C
 T=/sys/kernel/tracing
 grep -q " $T tracefs " /proc/mounts || mount -t tracefs tracefs "$T" || exit 1
 
@@ -59,13 +61,16 @@ grep -E "name=\"($retop)[/\"].* parent=\"/\"|name=\"($revar)[/\"].* parent=\"var
     sort -u > /tmp/nonux-trace.hits
 cat /tmp/nonux-trace.hits
 sum() { cat "$T"/per_cpu/cpu*/stats | awk -v k="$1:" 'index($0, k) == 1 { n += $NF } END { print n + 0 }'; }
+# broken: events cut in two by a newline in a name
+starts=$(grep -cE ': lk(_rcu)?: \(' /tmp/nonux-trace.txt)
+whole=$(grep -cE ': lk(_rcu)?: \(.* name=".*" parent=".*" up=".*" dev=".*" comm=".*"$' /tmp/nonux-trace.txt)
 # root: the disk where the kernel found init, which also proves that the
 # probes were on before init ran
 echo "TRACE-STATS lines=$(grep -c . /tmp/nonux-trace.hits)" \
-    "events=$(grep -c ' name=' /tmp/nonux-trace.txt)" \
+    "events=$starts broken=$((starts - whole))" \
     "overrun=$(sum overrun) dropped=$(sum 'dropped events')" \
     "misses=$(awk '{ n += $3 } END { print n + 0 }' "$T/kprobe_profile")" \
     "faults=$(grep -c '(fault)' /tmp/nonux-trace.txt)" \
-    "root=$(awk -F'"' '/ name="bin\/init" parent="\/"/ { print $8; exit }' /tmp/nonux-trace.txt)."
+    "root=$(awk -F'"' '/ name="bin\/init" parent="\/".* comm="swapper\/0"$/ { print $8; exit }' /tmp/nonux-trace.txt)."
 rm -f /tmp/nonux-trace.txt /tmp/nonux-trace.hits
 echo "TRACE-END-$((6 * 7))"

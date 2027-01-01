@@ -335,7 +335,7 @@ CHECK_CMDLINE="$CMDLINE loglevel=4"
 ARGS='name=name->name:string,parent=parent->d_name.name:string,up=parent->d_parent->d_name.name:string,dev=parent->d_sb->s_id:string,comm=$comm:string'
 TRACE_CMDLINE="trace_buf_size=32M trace_event=kprobes: tp_printk tp_printk_stop_on_boot kprobe_event=p:lk_rcu,__d_lookup_rcu,$ARGS;p:lk,__d_lookup,$ARGS"
 CHECK_CMDLINE="$CHECK_CMDLINE $TRACE_CMDLINE"
-[ "${TRACE:-0}" != 1 ] || CMDLINE="$CMDLINE $TRACE_CMDLINE"
+[ "${TRACE:-0}" != 1 ] || CMDLINE="$CHECK_CMDLINE"
 mkdir "$WORK/traces"
 # the RTC of the next start_qemu (empty: the host's time); and the time
 # before any boot of this run, which the clock check compares with

@@ -21,13 +21,18 @@ HERE = pathlib.Path(__file__).resolve().parent
 # from the kernel to the console ("[   12.3] lk: (address) ...")
 EVENT = re.compile(
     r"(?:(?P<buffer>TRACE )|\[ *\d+\.\d+\] )(?P<probe>lk|lk_rcu): (?:\([^)]*\) )?"
-    r'name="(?P<name>.*?)" parent="(?P<parent>.*?)" up="(?P<up>.*?)" '
-    r'dev="(?P<dev>.*?)" comm="(?P<comm>.*?)"'
+    # greedy: a name may contain something that looks like the next fields
+    r'name="(?P<name>.*)" parent="(?P<parent>[^"]*)" up="(?P<up>[^"]*)" '
+    r'dev="(?P<dev>[^"]*)" comm="(?P<comm>.*?)"'
 )
+# every event on the console, also one that EVENT cannot read: cut by a
+# newline in a name, or by the kernel's limit on the length of a message
+LIVE = re.compile(r"\] lk(?:_rcu)?: \(")
 STATS = re.compile(
     r"TRACE-STATS lines=(?P<lines>\d+) events=(?P<events>\d+) "
+    r"broken=(?P<broken>\d+) "
     r"overrun=(?P<overrun>\d+) dropped=(?P<dropped>\d+) "
-    r"misses=(?P<misses>\d+) faults=(?P<faults>\d+) root=(?P<root>\w*)\."
+    r"misses=(?P<misses>\d+) faults=(?P<faults>\d+) root=(?P<root>[\w-]*)\."
 )
 CONTROL = "nonux-control"
 
@@ -66,16 +71,22 @@ def read_log(text, forbidden):
         return set(), ["no complete report of the tracer"]
     stats = STATS.search(text).groupdict()
     problems = [
-        f"{k}={stats[k]}: events were lost"
-        for k in ("overrun", "dropped", "misses", "faults")
+        f"{k}={stats[k]}: events were lost or cannot be read"
+        for k in ("broken", "overrun", "dropped", "misses", "faults")
         if stats[k] != "0"
     ]
     if not stats["root"]:
         problems.append("the kernel's lookup of /bin/init is not in the trace")
 
-    hits, controls, lines = set(), set(), 0
+    wanted = {f"{f}/{CONTROL}" for f in forbidden} | {
+        f"/usr/{CONTROL}-{k}"
+        for k in ("relative", "dots", "link", "console", "shutdown")
+    }
+    wanted.add("lk /media")
+    hits, controls, lines, live = set(), set(), 0, 0
     for m in EVENT.finditer(text):
         lines += bool(m["buffer"])
+        live += not m["buffer"]
         if m["dev"] != stats["root"]:
             continue  # the top of another filesystem, such as /run/usr
         if m["parent"] == "/":
@@ -87,22 +98,22 @@ def read_log(text, forbidden):
         path = re.sub("/+", "/", path).rstrip("/")
         if not inside(path, forbidden):
             continue
-        if m["comm"] == CONTROL:
+        # only the exact lookups of guest-trace.sh: a program or a file with
+        # a similar name must not hide a lookup
+        if m["comm"] == CONTROL and path == "/media":
             controls.add(f"{m['probe']} {path}")
-        elif path.rpartition("/")[2].startswith(CONTROL):
-            # from the kernel's messages only: the buffer has it too
-            live = path.endswith(("-console", "-shutdown"))
-            if not (live and m["buffer"]):
+        elif path in wanted:
+            # these two from the kernel's messages only: the buffer may have
+            # them too
+            if not (path.endswith(("-console", "-shutdown")) and m["buffer"]):
                 controls.add(path)
         else:
             hits.add((m["comm"], path))
     if lines != int(stats["lines"]):
         problems.append(f"{lines} lines read of the {stats['lines']} printed")
-    wanted = {f"{f}/{CONTROL}" for f in forbidden} | {
-        f"/usr/{CONTROL}-{k}"
-        for k in ("relative", "dots", "link", "console", "shutdown")
-    }
-    wanted.add("lk /media")
+    n = len(LIVE.findall(text))
+    if live != n:
+        problems.append(f"{live} of the {n} events on the console can be read")
     problems += [f"control not seen: {c}" for c in sorted(wanted - controls)]
     return hits, problems
 

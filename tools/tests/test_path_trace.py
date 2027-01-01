@@ -40,6 +40,7 @@ def _log(*extra, drop=None, **stats):
     st = {
         "lines": len(buf),
         "events": 50000,
+        "broken": 0,
         "overrun": 0,
         "dropped": 0,
         "misses": 0,
@@ -85,7 +86,31 @@ def test_other_filesystems_and_similar_names_pass(tmp_path):
     assert _run(tmp_path, log) == 0
 
 
-@pytest.mark.parametrize("key", ["overrun", "dropped", "misses", "faults"])
+@pytest.mark.parametrize("live", [False, True])
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"path": "/usr/hidden", "comm": "nonux-control"},
+        {"path": "/usr/nonux-control-other"},
+        {"path": "/opt/x/nonux-control"},
+        {"path": '/usr/q" parent="foo" up="bar" dev="tmpfs" comm="z'},
+        {"path": "/usr/caf\ufffd"},
+    ],
+)
+def test_names_cannot_hide_a_lookup(event, live):
+    hits, problems = pt.read_log(_log(_ev(**event, live=live)), FORBIDDEN)
+    assert len(hits) == 1 and not problems
+
+
+@pytest.mark.parametrize("cut", ["\n[   24.43] ", "", "\r\n"])
+def test_unreadable_console_event_fails(tmp_path, cut):
+    # a newline in the name, or a message cut for its length
+    head, tail = _ev("/usr/a", live=True).split("/a")
+    event = head + "/a" + (cut + tail if cut else "")
+    assert _run(tmp_path, _log(event)) == 1
+
+
+@pytest.mark.parametrize("key", ["broken", "overrun", "dropped", "misses", "faults"])
 def test_lost_events_fail(tmp_path, key):
     assert _run(tmp_path, _log(**{key: 1})) == 1
 
