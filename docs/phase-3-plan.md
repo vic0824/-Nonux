@@ -190,6 +190,10 @@ opens, linked from the README.
 kernel, initramfs and services; the initramfs Nonux drops (D-22) is part
 of the difference being measured.
 
+**Result:** [`measurements.md`](measurements.md). Chimera is measured twice:
+as its installation guide installs it, and with the packages of its own
+minimal live image, which is closer to what Nonux does today.
+
 ### Point 6 — A build root without `/usr`
 
 **Proposal:** cbuild's `bootstrap` command, with `CBUILD_TARGET_PREFIX=/`,

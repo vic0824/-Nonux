@@ -56,7 +56,8 @@ ROWS = [
 DETAILS = [
     ("Kernel and its modules", lambda s: mib(s["kernel_kib"])),
     ("Initramfs", lambda s: mib(s["initramfs_kib"]) if s["initramfs_kib"] else "none"),
-    ("Firmware", lambda s: mib(s["firmware_kib"]) if s["firmware_kib"] else "none"),
+    # an empty directory is no firmware
+    ("Firmware", lambda s: mib(s["firmware_kib"]) if s["firmware_kib"] > 1024 else "none"),
     ("Everything else on disk", lambda s: mib(
         s["disk_kib"] - s["kernel_kib"] - s["initramfs_kib"] - s["firmware_kib"])),
     ("Kernel, until it starts the first program", lambda s: ranged(s["kernel_s"], 1, " s", 1)),

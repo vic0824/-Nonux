@@ -57,6 +57,11 @@ updated together: `tools/tests/test_hier.py` checks this.
 - `image/trace/` — the forbidden-path tracer of `boot-qemu.sh --check`: it
   fails on any lookup of `/usr` and the like not in `allow.toml`
   (`docs/phase-3-tracer.md`).
+- `image/measure.sh`, `image/measure/` — measures Nonux and plain Chimera the
+  same way (D-25) and writes the tables of `docs/measurements.md` and the
+  README: never edit those numbers by hand. Run by
+  `.github/workflows/measure.yml` after each green Boot on `main`, which
+  opens a pull request when a number leaves its range.
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 - `.github/workflows/boot.yml` — builds the packages of the image (kernel
   cached) and runs `check-root.sh` and `boot-qemu.sh --check` on
