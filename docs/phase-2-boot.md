@@ -151,6 +151,9 @@ problem, in `main/linux-nonux/patches-nonux`), or the decision that these
 features stay unsupported: to settle in step 3. The cgroup v1 release
 agent, nfsd and ocfs2 also name `/sbin`; Nonux does not use them.
 
+Update, 1 January 2027: a kernel patch moves both, and the default of
+`kernel.poweroff_cmd`, to `/bin` ([`phase-3-audit.md`](phase-3-audit.md)).
+
 ## Adversarial review (D-26)
 
 A separate agent tried to break the template, the fragment, the script and

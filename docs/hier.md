@@ -102,12 +102,12 @@ Points to verify in phase 1 (prefix `/`):
 
 | Path | Status |
 |----------|-------|
-| init | The kernel tries, in order, `/sbin/init`, `/etc/init`, `/bin/init`, `/bin/sh`: `/bin/init` works without parameters. It is a link to `dinit`, from `nonux-services` (D-31). |
+| init | `linux-nonux` starts `/bin/init` (`CONFIG_DEFAULT_INIT`); only if that fails it tries `/etc/init`, `/bin/init` and `/bin/sh`, no longer `/sbin/init`. `/bin/init` is a link to `dinit`, from `nonux-services` (D-31). |
 | `/lib/modules` | Already compliant. |
 | `/lib/firmware` | Already compliant. |
 | `/sbin/modprobe`, `/sbin/hotplug` | Default paths of `kernel.modprobe` and of the uevent helper: set to `/bin/modprobe` with `CONFIG_MODPROBE_PATH` (or sysctl), and disable the uevent helper. |
-| `/sbin/poweroff` | Default of `kernel.poweroff_cmd`: set to `/bin/poweroff` via sysctl (`/etc/sysctl.d/10-nonux.conf`, from `nonux-services`). |
-| `/sbin/reboot`, `/sbin/request-key` | Hard-coded in the kernel (`orderly_reboot()`, used on hardware protection events, and key requests from the kernel, e.g. NFS), with no sysctl: open, see `phase-2-boot.md`. Others in code Nonux does not use (cgroup v1 release agent, nfsd, ocfs2). |
+| `/sbin/poweroff` | Default of `kernel.poweroff_cmd`: `/bin/poweroff` in `linux-nonux`, by a patch. `nonux-services` also sets it via sysctl (`/etc/sysctl.d/10-nonux.conf`), for another kernel. |
+| `/sbin/reboot`, `/sbin/request-key` | Hard-coded in the kernel (`orderly_reboot()`, used on hardware protection events, and key requests from the kernel, e.g. NFS), with no sysctl: in `/bin` in `linux-nonux`, by the same patch. Those of modules whose programs Nonux does not package (bridge, drbd, nfsd, ocfs2, uvesafb) are on the list of the path audit ([`phase-3-audit.md`](phase-3-audit.md)). |
 
 ## Special cases
 

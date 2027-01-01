@@ -167,6 +167,8 @@ path the tracer or a smoke command hits is fixed, with the shebangs and the
 phase 2 leftovers above; any other functional path in the image goes on the
 audit's list with a reason, and CI fails on a new one.
 
+**Result:** [`phase-3-audit.md`](phase-3-audit.md).
+
 ### Point 5 — Measurements against plain Chimera (D-25)
 
 **Proposal:** `image/measure.sh` boots the image in QEMU with KVM, takes the

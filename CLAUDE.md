@@ -38,6 +38,9 @@ updated together: `tools/tests/test_hier.py` checks this.
   listed in `services/EXCEPTIONS.md`. Of `dinit-chimera` only the helper
   programs are used (D-32); its services are not forked.
 - `tools/usr-inventory/` — inventory of the references to `/usr` in cports.
+- `tools/path-audit/` — finds the forbidden paths in built packages and fails
+  on one not in `exceptions.toml`; run by `boot.yml` on every package
+  (`docs/phase-3-audit.md`).
 - `tools/tests/` — tests of the specification.
 - `image/check-host.sh` — checks the requirements of the development machine.
 - `image/check-musl.sh` — checks musl and base-files after the build
@@ -68,9 +71,9 @@ updated together: `tools/tests/test_hier.py` checks this.
   `check-llvm.sh`; started by hand, because the image needs only
   `cports/main/nonux-libcxx`, not LLVM (D-40).
 
-The directories foreseen by the plan and not yet created
-(`tools/path-audit/`, `tools/shebang-fix/`, `etc-template/`) are added when
-they have content. The CI lives in `.github/workflows/` instead of `ci/`,
+The directory foreseen by the plan and not yet created
+(`etc-template/`) is added when it has content; `tools/shebang-fix/`
+became a cbuild hook in `cports`. The CI lives in `.github/workflows/` instead of `ci/`,
 because that is where GitHub Actions looks for it.
 
 ## Risky changes (D-26)
@@ -99,6 +102,7 @@ without a new entry in `docs/decisions.md`.
 python3 -m pytest -q tools                 # tests
 ruff check tools image                     # lint
 mandoc -Tlint -Wwarning docs/man/hier.7    # man page
+tools/path-audit/path_audit.py cports/packages-nonux   # built packages
 tools/usr-inventory/usr_inventory.py cports \
     --packages tools/usr-inventory/minimal.txt   # inventory of /usr
 ```

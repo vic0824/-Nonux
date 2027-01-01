@@ -26,6 +26,8 @@ on:
       - "LICENSE"
       - "services/**"
       - "image/**"
+      - "docs/hier.toml"
+      - "tools/path-audit/**"
       - ".github/ci/**"
       - ".github/sources/**"
       - ".github/workflows/boot.yml"
@@ -35,6 +37,8 @@ on:
       - "LICENSE"
       - "services/**"
       - "image/**"
+      - "docs/hier.toml"
+      - "tools/path-audit/**"
       - ".github/ci/**"
       - ".github/sources/**"
       - ".github/workflows/boot.yml"
@@ -278,6 +282,15 @@ jobs:
           # apk looks for the old name in a local repository, as cbuild knows
           ln -f Packages.adb APKINDEX.tar.gz
 
+      # every package built, also those that are not in the image; an error
+      # here does not stop the boot, which tells other things
+      - name: Forbidden paths in the packages (tools/path-audit)
+        id: audit
+        continue-on-error: true
+        run: |
+          tools/path-audit/path_audit.py --report "$GITHUB_STEP_SUMMARY" \
+            cports/packages-nonux/main/x86_64
+
       # without apk-tools in the artifacts (see the packages job), the
       # checks leave apk out
       - name: Basic root (image/check-root.sh)
@@ -291,6 +304,12 @@ jobs:
           ls cports/packages-nonux/main/x86_64/apk-tools-[0-9]*.apk >/dev/null 2>&1 ||
             export WITHOUT_APK=1
           image/boot-qemu.sh --check
+
+      - name: Result of the audit
+        if: "!cancelled() && steps.audit.outcome == 'failure'"
+        run: |
+          echo "::error::forbidden paths in the packages: see the step of tools/path-audit"
+          exit 1
 
   # Only here is the signing key: a secret of the environment "packages",
   # which GitHub gives to runs on main alone. Nothing is built in this job.

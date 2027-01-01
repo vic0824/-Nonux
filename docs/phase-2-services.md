@@ -247,11 +247,13 @@ Fixes the runs needed on GitHub, none of them in Nonux's own code paths:
   needs them (step 4 brings LVM and RAID). Update, 16 December 2026: no
   boot service makes machine-id, the package that needs it does (D-37).
 - `/sbin/reboot` and `/sbin/request-key` in the kernel (see
-  `phase-2-boot.md`): still open.
+  `phase-2-boot.md`): still open. Update, 1 January 2027: fixed by a kernel
+  patch (`phase-3-audit.md`).
 - `/etc/os-release` still says Chimera (base-files). Update, 16 December
   2026: it says Nonux, one file only in `/etc` (D-38).
 - `useradd`'s `/usr/etc/skel` and `/sbin/nologin` strings: unused by the
-  boot, to fix when those programs matter.
+  boot, to fix when those programs matter. Update, 1 January 2027: fixed
+  (`phase-3-audit.md`).
 - shadow's `PREVENT_NO_AUTH` does not catch an empty password in
   `/etc/shadow` (upstream bug, D-30): root with an empty password logs in
   on the console. Update, 21 December 2026: fixed by shadow patch 0004,

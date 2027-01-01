@@ -1,0 +1,215 @@
+# Forbidden paths that tools/path-audit/path_audit.py lets pass in the built
+# packages (docs/phase-3-audit.md): what no boot and no everyday command
+# looks up, and is not worth a patch. Every entry names the package, the
+# files ("*" stands for any text) and the exact paths in them, and gives the
+# reason. A path that something looks up is fixed instead (decided on 21
+# December 2026). An entry not found in a package is reported, to be removed.
+
+# --- lists of names, and messages: nothing is opened ---
+
+[[allow]]
+package = "base-files"
+files = ["/share/base-files/profile.path"]
+paths = ["/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin"]
+reason = "the directories that the login shell removes from a PATH it inherits"
+
+[[allow]]
+package = "sd-tools"
+files = ["/bin/sd-sysusers"]
+paths = ["/usr/sbin/nologin", "/usr/bin/nologin", "/usr/bin/true", "/usr/bin/false"]
+reason = "shells of existing users that count as no login, only compared"
+
+[[allow]]
+package = "sd-tools"
+files = ["/bin/sd-tmpfiles"]
+paths = ["/var/run"]
+reason = "a line of tmpfiles.d that names /var/run is changed to /run, with a message"
+
+[[allow]]
+package = "util-linux-fdisk-libs"
+files = ["/lib/libfdisk.so.*"]
+paths = ["/usr"]
+reason = "names of GPT partition types (Linux /usr)"
+
+[[allow]]
+package = "util-linux-fdisk-libs"
+files = ["/lib/libfdisk.so.*"]
+paths = ["/usr/ucb/mdec"]
+reason = "default boot block directory of BSD disk labels, only for the command that installs a BSD boot loader"
+
+[[allow]]
+package = "util-linux-mount"
+files = ["/bin/lsblk"]
+paths = ["/usr"]
+reason = "names of GPT partition types (Linux /usr)"
+
+[[allow]]
+package = "util-linux-mount-libs"
+files = ["/lib/libmount.so.*"]
+paths = ["/sbin/mount"]
+reason = "error message; the helpers are looked for in /bin, set in the template"
+
+[[allow]]
+package = "libxo-devel"
+files = ["/bin/libxo-config"]
+paths = ["/usr/lib", "/usr/lib64"]
+reason = "only compared with the library directory, to leave out a needless -L"
+
+[[allow]]
+package = "ncurses-devel"
+files = ["/bin/ncursesw6-config"]
+paths = ["/usr/lib"]
+reason = "only compared with the library directory, to leave out a needless -L"
+
+[[allow]]
+package = "e2fsprogs-devel"
+files = ["/share/ss/ct_c.sed"]
+paths = ["/opt"]
+reason = "not a path: a sed command that writes 'opt:'"
+
+# --- code that never runs in Nonux ---
+
+[[allow]]
+package = "udev"
+files = ["/bin/udevadm"]
+paths = [
+    "/usr",
+    "/usr/bin/false",
+    "/usr/bin/nologin",
+    "/usr/bin/true",
+    "/usr/lib/extension-release.d",
+    "/usr/lib/extension-release.d/extension-release",
+    "/usr/lib/os-release",
+    "/usr/sbin/nologin",
+    "/var/run/dbus/system_bus_socket",
+    "/var/tmp",
+]
+reason = "systemd code shared by all its programs, that udev does not call (D-35)"
+
+[[allow]]
+package = "udev-devel-static"
+files = ["/lib/libudev.a"]
+paths = ["/sbin", "/srv", "/usr", "/var/tmp"]
+reason = "systemd code shared by all its programs, that libudev does not call (D-35)"
+
+[[allow]]
+package = "util-linux-blkid-devel-static"
+files = ["/lib/libblkid.a"]
+paths = ["/sbin", "/usr"]
+reason = "the same as libblkid.so, below; in bitcode only the directory is known"
+
+[[allow]]
+package = "util-linux-fdisk-devel-static"
+files = ["/lib/libfdisk.a"]
+paths = ["/usr"]
+reason = "the same as libfdisk.so, above; in bitcode only the directory is known"
+
+[[allow]]
+package = "util-linux-mount-devel-static"
+files = ["/lib/libmount.a"]
+paths = ["/sbin"]
+reason = "the same as libmount.so, above; in bitcode only the directory is known"
+
+[[allow]]
+package = "util-linux-blkid-libs"
+files = ["/lib/libblkid.so.*"]
+paths = [
+    "/usr/local/sbin/dmsetup",
+    "/usr/local/sbin/lvdisplay",
+    "/usr/sbin/dmsetup",
+    "/usr/sbin/lvdisplay",
+]
+reason = "topology of LVM volumes for kernels older than 2.6.32, which do not have it in /sys"
+
+[[allow]]
+package = "linux-nonux"
+files = [
+    "/lib/modules/*/kernel/drivers/block/drbd/drbd.ko",
+    "/lib/modules/*/kernel/drivers/video/fbdev/uvesafb.ko",
+    "/lib/modules/*/kernel/fs/nfsd/nfsd.ko",
+    "/lib/modules/*/kernel/fs/ocfs2/ocfs2_stackglue.ko",
+    "/lib/modules/*/kernel/net/bridge/bridge.ko",
+]
+paths = [
+    "/sbin",
+    "/sbin/bridge-stp",
+    "/sbin/drbdadm",
+    "/sbin/nfsd-recall-failed",
+    "/sbin/ocfs2_hb_ctl",
+    "/sbin/v86d",
+    "/usr/bin",
+    "/usr/sbin",
+]
+reason = "helper programs of modules, which Nonux does not package; to patch in linux-nonux with the package that brings one"
+
+[[allow]]
+package = "linux-nonux"
+files = [
+    "/lib/modules/*/kernel/net/sunrpc/auth_gss/auth_rpcgss.ko",
+    "/lib/modules/*/kernel/net/sunrpc/sunrpc.ko",
+]
+paths = ["/var/run/gssproxy.sock", "/var/run/rpcbind.sock"]
+reason = "sockets of the NFS daemons, which Nonux does not package; to patch in linux-nonux when it does"
+
+[[allow]]
+package = "linux-nonux"
+files = ["/lib/modules/*/kernel/drivers/staging/media/av7110/dvb-ttpci.ko"]
+paths = ["/usr/lib/hotplug/firmware"]
+reason = "message of a driver that did not find its firmware"
+
+# --- completions of the shells, which work without ---
+
+[[allow]]
+package = "dinit-bashcomp"
+files = ["/share/bash-completion/completions/dinitctl"]
+paths = ["/usr/local/lib/dinit.d"]
+reason = "one of the service directories whose names are completed"
+
+[[allow]]
+package = "dinit-fishcomp"
+files = ["/share/fish/vendor_completions.d/dinitctl.fish"]
+paths = ["/usr/local/lib/dinit.d"]
+reason = "one of the service directories whose names are completed"
+
+[[allow]]
+package = "util-linux-bashcomp"
+files = ["/share/bash-completion/completions/setterm"]
+paths = ["/usr/share/terminfo"]
+reason = "terminal names for setterm --term are not completed; bash is not in the image"
+
+[[allow]]
+package = "util-linux-mkfs-bashcomp"
+files = ["/share/bash-completion/completions/mkfs"]
+paths = ["/sbin/mkfs", "/usr/sbin/mkfs"]
+reason = "filesystem names for mkfs --type are not completed; bash is not in the image"
+
+# --- from the build root, which is Chimera's until it is rebuilt without
+# --- /usr (after phase 4) ---
+
+[[allow]]
+package = "apk-tools-static-bin"
+files = ["/bin/apk.static"]
+paths = [
+    "/usr/bin",
+    "/usr/lib/ossl-modules",
+    "/usr/local/bin",
+    "/usr/share/zoneinfo",
+    "/var/run/nscd/socket",
+]
+reason = "linked with the static musl and OpenSSL of the build root; not in the image"
+
+[[allow]]
+package = "lvm2-static-bin"
+files = ["/bin/*.static"]
+paths = [
+    "/usr/bin",
+    "/usr/local/bin",
+    "/usr/local/sbin/dmsetup",
+    "/usr/local/sbin/lvdisplay",
+    "/usr/sbin/dmsetup",
+    "/usr/sbin/lvdisplay",
+    "/usr/share/i18n/locales/musl",
+    "/usr/share/zoneinfo",
+    "/var/run/nscd/socket",
+]
+reason = "linked with the static musl and libblkid of the build root; not in the image"

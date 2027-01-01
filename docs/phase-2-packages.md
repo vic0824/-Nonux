@@ -279,7 +279,9 @@ removed it as Chimera did ([`cports-sync.md`](cports-sync.md)).
 - `udevadm` still has `/usr` strings in systemd code that udev does not
   run (`os-release`, `nologin`, the `/usr` update check); lvm2's rules keep
   a `systemd-run` line behind a test for `/run/systemd/system`; mdadm's
-  rules set `SYSTEMD_WANTS`. Left for the path audit of phase 3.
+  rules set `SYSTEMD_WANTS`. Left for the path audit of phase 3. Update, 1
+  January 2027: lvm2's line is gone; the rest is harmless
+  (`phase-3-audit.md`).
 - RAID arrays come back as `md127` (`/dev/md/nonux:0`), not as the `md0`
   they were created as: at udev time the host name is not set yet (the
   `hostname` service runs after `root-rw`), so mdadm sees them as foreign.
@@ -287,7 +289,8 @@ removed it as Chimera did ([`cports-sync.md`](cports-sync.md)).
 - `lvextend -r` (resize the filesystem too) needs `lvm2-scripts`, which
   is not installed by default (bash). Its scripts still name `/sbin/mdadm`,
   `/usr/bin/mountpoint` and a `PATH` with `/usr` (`blkdeactivate`,
-  `fsadm`, `lvresize_fs_helper`, ...): to fix when they are used.
+  `fsadm`, `lvresize_fs_helper`, ...): to fix when they are used. Update, 1
+  January 2027: fixed (`phase-3-audit.md`).
 - `udev-hwdb update --usr` would write `/lib/udev/hwdb.bin`, which the
   patched udev does not read; the trigger uses plain `update`.
 - `mdadm --monitor` (the `mdadm` service) is not enabled: it needs a mail

@@ -170,8 +170,9 @@ still names a forbidden directory. Each one is explained here:
 | `bzmore` | `PATH="/usr/bin:$PATH"` | a missing directory in front of `PATH`: harmless |
 | `savelog` | `PATH=$PATH:/sbin:/bin:/usr/sbin:/usr/bin` | the same, at the end of `PATH` |
 
-The shell scripts (`bzmore`, `savelog`) and shebangs are phase 3 work
-(`tools/shebang-fix`).
+Update, 1 January 2027: `whereis`, `look`, `bzmore`, `savelog` and the
+shebangs are fixed; the paths that stay, in all packages, are listed in
+`tools/path-audit/exceptions.toml` ([`phase-3-audit.md`](phase-3-audit.md)).
 
 ## On Vic's laptop
 
@@ -204,4 +205,5 @@ Then, from the Nonux directory: `image/check-root.sh`. It should end with
 2. The rest of the minimal system in the next steps of phase 2, in the
    order of [`phase-2-plan.md`](phase-2-plan.md): first the kernel and a
    manual QEMU boot, then dinit and our boot services, then more packages.
-3. Shebangs and scripts that name `/usr/bin` (phase 3, `tools/shebang-fix`).
+3. ~~Shebangs and scripts that name `/usr/bin`~~: done in phase 3
+   ([`phase-3-audit.md`](phase-3-audit.md)).

@@ -24,6 +24,7 @@ pytestmark = pytest.mark.skipif(
 
 # D-22: everything between the firmware and an ext4 root on a common disk
 # is built in; hier.md: the kernel runs /bin/modprobe
+# and /bin/init
 REQUIRED = {
     "CONFIG_BLK_DEV_INITRD": "y",  # microcode option (a) of D-16
     "CONFIG_EXT4_FS": "y",
@@ -40,6 +41,7 @@ REQUIRED = {
     "CONFIG_MMC_BLOCK": "y",
     "CONFIG_MMC_SDHCI_PCI": "y",
     "CONFIG_MODPROBE_PATH": '"/bin/modprobe"',
+    "CONFIG_DEFAULT_INIT": '"/bin/init"',
 }
 
 

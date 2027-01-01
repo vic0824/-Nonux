@@ -1,94 +1,11 @@
 # Lookups of forbidden paths that image/boot-qemu.sh --check lets pass
 # (docs/phase-3-tracer.md). Every entry names the program and the exact
 # path, and gives the reason; an entry not seen in a full run is reported,
-# to be removed.
-
-[[allow]]
-program = "swapper/0"
-path = "/sbin/init"
-reason = "the kernel tries /sbin/init before /bin/init; CONFIG_DEFAULT_INIT ends it, with the other kernel paths (phase 3 point 4)"
-
-[[allow]]
-program = "useradd"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "chpasswd"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "chfn"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "chsh"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "usermod"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "groupadd"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "gpasswd"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "groupdel"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "passwd"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "userdel"
-path = "/usr/sbin/sss_cache"
-reason = "shadow clears the cache of SSSD, which Nonux does not have; to fix in phase 3 point 4"
-
-[[allow]]
-program = "useradd"
-path = "/sbin/pam_tally2"
-reason = "shadow resets a PAM counter, and Nonux has no PAM (D-30); to fix in phase 3 point 4"
-
-[[allow]]
-program = "useradd"
-path = "/usr/etc/skel"
-reason = "shadow's second skeleton directory; to fix in phase 3 point 4"
-
-[[allow]]
-program = "bzmore"
-path = "/usr/bin/sed"
-reason = "bzmore puts /usr/bin first in PATH; to fix in phase 3 point 4"
-
-[[allow]]
-program = "bzmore"
-path = "/usr/bin/stty"
-reason = "bzmore puts /usr/bin first in PATH; to fix in phase 3 point 4"
-
-[[allow]]
-program = "bzmore"
-path = "/usr/bin/bzip2"
-reason = "bzmore puts /usr/bin first in PATH; to fix in phase 3 point 4"
-
-[[allow]]
-program = "bzmore"
-path = "/usr/bin/more"
-reason = "bzmore puts /usr/bin first in PATH; to fix in phase 3 point 4"
-
-[[allow]]
-program = "whereis"
-path = "/usr/src/ls"
-reason = "list of source directories built into whereis; to fix in phase 3 point 4"
+# to be removed:
+#
+#   [[allow]]
+#   program = "useradd"
+#   path = "/usr/etc/skel"
+#   reason = "why it cannot be fixed"
+#
+# Empty since phase 3 point 4: what runs is fixed (docs/phase-3-audit.md).
