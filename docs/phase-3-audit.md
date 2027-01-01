@@ -38,8 +38,8 @@ reported, to be removed.
 ## What it found, and the fixes
 
 In the 247 packages published on 31 December 2026: 173 functional paths, each
-counted once for each file; 93 are fixed or come from a fixed program, the
-other 80 are on the list.
+counted once for each file: 86 are fixed, the
+other 87 are on the list.
 
 | Package | Fixed |
 |---------|-------|

@@ -71,8 +71,8 @@ updated together: `tools/tests/test_hier.py` checks this.
   `check-llvm.sh`; started by hand, because the image needs only
   `cports/main/nonux-libcxx`, not LLVM (D-40).
 
-The directories foreseen by the plan and not yet created
-(`etc-template/`) are added when they have content; `tools/shebang-fix/`
+The directory foreseen by the plan and not yet created
+(`etc-template/`) is added when it has content; `tools/shebang-fix/`
 became a cbuild hook in `cports`. The CI lives in `.github/workflows/` instead of `ci/`,
 because that is where GitHub Actions looks for it.
 
