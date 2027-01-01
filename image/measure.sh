@@ -44,7 +44,7 @@ shift $((OPTIND - 1))
 for s; do
     case "$s" in nonux|chimera|chimera-minimal) ;; *) fail "unknown system: $s" ;; esac
 done
-for t in qemu-system-x86_64 sfdisk mkfs.ext4 truncate dd sudo unshare cpio zstd python3; do
+for t in qemu-system-x86_64 curl sfdisk mkfs.ext4 truncate dd sudo unshare cpio zstd python3; do
     command -v "$t" >/dev/null || fail "$t is needed"
 done
 APK="$(command -v "${CBUILD_APK_PATH:-apk}")" || fail "apk not found (docs/build-wsl2.md)"
@@ -55,6 +55,16 @@ NONUX_KEYS="$CPORTS/main/base-files/files-nonux/keys"
 CHIMERA_KEYS="$CPORTS/etc/apk/keys"
 CHIMERA_REPO=https://repo.chimera-linux.org/current/main
 RELEASES=https://github.com/vic0824/-Nonux/releases
+
+# the release by name: the results say which one was measured
+RELEASE="${PUBLISHED:-latest}"
+[ "${LOCAL:-0}" != 1 ] || RELEASE=local
+if [ "$RELEASE" = latest ]; then
+    RELEASE="$(curl -fsS -o /dev/null -w '%{redirect_url}' "$RELEASES/latest")"
+    RELEASE="${RELEASE##*/}"
+fi
+case "$RELEASE" in local|packages-*) ;; *)
+    fail "PUBLISHED: latest, or the tag of a release (packages-...), not $RELEASE" ;; esac
 
 # Installs system $1 into $WORK/$1/root and makes its image
 build() {
@@ -68,13 +78,9 @@ build() {
             # the packages of boot-qemu.sh
             pkgs='base-files base-shells musl chimerautils linux-nonux nonux-services apk-tools'
             keys="$NONUX_KEYS"
-            case "${PUBLISHED:-latest}" in
-                latest) repo="$RELEASES/latest/download/Packages.adb" ;;
-                packages-*) repo="$RELEASES/download/$PUBLISHED/Packages.adb" ;;
-                *) fail "PUBLISHED: latest, or the tag of a release (packages-...)" ;;
-            esac
+            repo="$RELEASES/download/$RELEASE/Packages.adb"
             trust=
-            if [ "${LOCAL:-0}" = 1 ]; then
+            if [ "$RELEASE" = local ]; then
                 repo="$CPORTS/packages-nonux/main"
                 trust=--allow-untrusted
             fi ;;
@@ -122,8 +128,10 @@ build() {
         *) [ -n "$initrd" ] || { cat "$dir/apk.txt" >&2; fail "$1: no initramfs was made"; } ;;
     esac
     # measured before anything of ours is added
+    packages="$("$APK" --root "$root" info 2>/dev/null | wc -l)"
+    [ "$packages" -gt 0 ] || fail "$1: apk lists no packages"
     sudo python3 -I "$HERE/measure/measure.py" sizes --root "$root" --kver "$kver" \
-        --packages "$("$APK" --root "$root" info 2>/dev/null | wc -l)" >"$dir/sizes.json"
+        --packages "$packages" >"$dir/sizes.json"
 
     # what an installer would do, the same for all: root's password, a login
     # prompt on the serial console (QEMU's; Chimera makes it by itself), /etc/fstab
@@ -165,5 +173,5 @@ for p in $pids; do wait "$p" || failed=1; done
 
 echo "== 2. Boots: one to settle in, one traced, $RUNS measured, in turn"
 python3 "$HERE/measure/measure.py" boots --work "$WORK" --runs "$RUNS" \
-    --idle "${IDLE:-30}" --out "$OUT" "$@"
+    --idle "${IDLE:-30}" --release "$RELEASE" --out "$OUT" "$@"
 echo "== All good: $OUT"

@@ -22,11 +22,16 @@ permissions:
 
 concurrency:
   group: measure-${{ github.ref }}
-  cancel-in-progress: true
+  # a Boot that failed also starts this workflow, which then does nothing: it
+  # must not stop a measurement
+  cancel-in-progress: false
 
 jobs:
   measure:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -38,11 +43,14 @@ jobs:
         run: |
           .github/ci/setup-boot.sh
           sudo apt-get install -y -qq cpio zstd >/dev/null
+          test -w /dev/kvm || { echo "::error::no KVM on this runner"; exit 1; }
 
       - name: Measure
         run: image/measure.sh -o results.json
 
+      # bash, for its pipefail
       - name: Tables
+        shell: bash
         run: image/measure/report.py results.json --print | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
@@ -75,4 +83,4 @@ jobs:
       - name: Pull request, if a number left its range
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/ci/propose-measurements.sh "$(find measured -name results.json)"
+        run: image/measure/propose.sh "$(find measured -name results.json)"

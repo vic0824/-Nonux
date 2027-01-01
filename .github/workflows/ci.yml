@@ -37,7 +37,7 @@ jobs:
         run: mandoc -Tlint -Wwarning docs/man/hier.7
 
       - name: Shell scripts
-        run: for f in image/*.sh image/trace/*.sh .github/ci/*.sh; do sh -n "$f"; done
+        run: for f in image/*.sh image/trace/*.sh image/measure/*.sh .github/ci/*.sh; do sh -n "$f"; done
 
       - name: Inventory of /usr in cports
         run: |

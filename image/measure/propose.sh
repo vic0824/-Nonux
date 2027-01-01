@@ -1,18 +1,25 @@
 #!/bin/sh
 # Opens a pull request with new measurements, or updates the open one, when a
-# number has left its range (D-25, docs/measurements.md).
-# Usage: .github/ci/propose-measurements.sh RESULTS.json  (from the root of
+# number has left its range (D-25, docs/measurements.md); closes the open one
+# when the numbers are back in it.
+# Usage: image/measure/propose.sh RESULTS.json  (from the root of
 # the repository, on main; needs GH_TOKEN and GITHUB_REPOSITORY)
 set -eu
 
 branch=measurements
 title="Measurements: new numbers"
+open="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number')"
 status=0
 changes="$(image/measure/report.py "$1" --if-changed)" || status=$?
 echo "$changes"
 case "$status" in
     0) ;;
-    3) exit 0 ;;
+    3)
+        if [ -n "$open" ]; then
+            gh pr close "$open" -R "$GITHUB_REPOSITORY" --delete-branch \
+                --comment "The latest measurement is back in the range of the published one."
+        fi
+        exit 0 ;;
     *) exit "$status" ;;
 esac
 
@@ -24,7 +31,6 @@ git -c user.name='github-actions[bot]' \
 git push -q --force origin "$branch"
 
 body="$(printf '%s\n\n%s\n' "Numbers of \`image/measure.sh\` that left their range:" "$changes")"
-open="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number')"
 if [ -n "$open" ]; then
     gh pr edit "$open" -R "$GITHUB_REPOSITORY" --body "$body"
 elif ! gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body "$body"; then

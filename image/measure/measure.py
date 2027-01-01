@@ -24,6 +24,9 @@ SHELLS = {"sh", "ash", "dash", "bash", "ksh"}
 # sourced files with neither a first line nor a name that says shell: those of
 # initramfs-tools, and the settings of Debian's style
 SOURCED = ("/scripts/", "/conf/", "/etc/default/", "/etc/initramfs-tools/")
+# data that the shells of a boot read. A file that is neither this nor shell
+# stops the run: a person must say which it is, or the count would be short
+DATA = re.compile(r"(/root)?/etc/(fstab|hostname|machine-id|ld-musl-x86_64\.path)")
 # the programs that end the boot: what comes after is the login's
 LOGIN = {"login"}
 
@@ -195,6 +198,8 @@ def boot_scripts(trace, root, initramfs):
             shells.discard(pid)
             name, data = read(path)
             if data is None:
+                # made during the boot, or a relative path
+                others.add((where, path))
                 continue
             if (interpreter := shebang(data)) in SHELLS:
                 scripts[where, name] = code_lines(data)
@@ -209,7 +214,7 @@ def boot_scripts(trace, root, initramfs):
                 continue
             name, data = read(f[1]) if f[1].startswith("/") else (f[1], None)
             if data is None:
-                if not re.match(r"/(proc|sys|dev)/", f[1]):
+                if not re.match(r"(/root)?/(proc|sys|dev)/", f[1]):
                     others.add((where, f[1]))
             elif b"\0" in data:
                 continue
@@ -227,8 +232,7 @@ def boot_scripts(trace, root, initramfs):
 def is_sourced(name, data):
     """Whether a file that a shell read is shell, and not data like /etc/fstab.
 
-    The trace cannot tell "." from "<". What this does not know is not
-    counted, and goes on the list of other files in the results.
+    The trace cannot tell "." from "<".
     """
     return shebang(data) in SHELLS or name.endswith(".sh") or name.startswith(SOURCED)
 
@@ -368,14 +372,15 @@ def measured_boot(work, system, accel, idle):
     zero, error = start_time(vm)
     time.sleep(idle)
     meminfo, _, _ = vm.ask("cat /proc/meminfo")
-    log, _, _ = vm.ask("dmesg | grep 'as init process'")
+    # not dmesg, which Nonux has not; grep stops at the first message found
+    log, _, _ = vm.ask("grep -m1 'Run .* as init process' /dev/kmsg")
     vm.power_off()
-    first = re.search(r"\[ *([\d.]+)\] Run \S+ as init process", log)
+    first = re.search(r"^\d+,\d+,(\d+),[^;]*;Run \S+ as init process", log, re.MULTILINE)
     if first is None:
         raise SystemExit(f"ERROR: {system}: no start of init in the kernel's log: {log!r}")
     return {
         "boot_s": round(prompt - zero, 2),
-        "kernel_s": round(float(first[1]), 2),
+        "kernel_s": round(int(first[1]) / 1e6, 2),
         "clock_error_s": round(error / 2, 3),
         "memory_kib": memory_kib(meminfo),
     }
@@ -419,7 +424,7 @@ def spread(values):
     return {"min": min(values), "median": median(values), "max": max(values)}
 
 
-def boots(work, systems, runs, idle, out):
+def boots(work, systems, runs, idle, out, release):
     kvm = os.access("/dev/kvm", os.W_OK)
     accel = ["-accel", "kvm", "-cpu", "host"] if kvm else ["-accel", "tcg"]
     cpu = re.search(r"^model name\s*: (.*)$", Path("/proc/cpuinfo").read_text(), re.MULTILINE)
@@ -427,13 +432,14 @@ def boots(work, systems, runs, idle, out):
         "date": time.strftime("%Y-%m-%d", time.gmtime()),
         "accel": "kvm" if kvm else "tcg",
         "cpu": cpu[1] if cpu else "unknown",
+        "nonux_release": release,
         "runs": runs,
         "idle_s": idle,
         "systems": {},
     }
     samples = {s: [] for s in systems}
     for s in systems:
-        # the first boot makes what later ones find (ssh keys, seeds)
+        # the first boot makes what later ones find (seeds, caches)
         vm = Vm(work, s, accel)
         vm.login()
         vm.login_root()
@@ -443,12 +449,15 @@ def boots(work, systems, runs, idle, out):
             traced_boot(work, s, accel), work / s / "root",
             initramfs if initramfs.is_dir() else None,
         )
+        unknown = sorted(f"{w}:{p}" for w, p in others if not DATA.fullmatch(p))
+        if unknown:
+            raise SystemExit(
+                f"ERROR: {s}: shell or data? See SOURCED and DATA in measure.py: {unknown}")
         results["systems"][s] = json.loads((work / s / "sizes.json").read_text()) | {
             "shell_lines": sum(scripts.values()),
             "shell_lines_initramfs": sum(n for (w, _), n in scripts.items() if w == "initramfs"),
             "shell_scripts": len(scripts),
             "scripts": {f"{w}:{p}": n for (w, p), n in sorted(scripts.items())},
-            "other_files_read_by_shells": sorted(f"{w}:{p}" for w, p in others),
         }
         print(f"   {s}: {sum(scripts.values())} lines of shell in {len(scripts)} files")
     # in turn, so that a slow moment of this machine does not fall on one system
@@ -477,6 +486,7 @@ def main():
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--idle", type=int, default=30)
+    p.add_argument("--release", default="local")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("systems", nargs="+")
     a = parser.parse_args()
@@ -485,7 +495,7 @@ def main():
     elif a.cmd == "unpack":
         unpack(a.initrd, a.dest)
     elif a.cmd == "boots":
-        boots(a.work, a.systems, a.runs, a.idle, a.out)
+        boots(a.work, a.systems, a.runs, a.idle, a.out, a.release)
 
 
 if __name__ == "__main__":

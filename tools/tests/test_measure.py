@@ -46,6 +46,7 @@ def root(tmp_path):
         "usr/bin/sh": "\x7fELF\0",
         "usr/bin/mount": "\x7fELF\0",
         "usr/bin/login": "\x7fELF\0",
+        "usr/bin/init": "\x7fELF\0",
         "usr/lib/early.sh": "#!/bin/sh\n\n# comment\n. /usr/lib/common\necho a # b\n",
         "usr/lib/common.sh": "f() {\n  :\n}\n",
         "etc/fstab": "a b\n",
@@ -106,6 +107,23 @@ def test_after_the_login_nothing_counts(root):
     assert measure.boot_scripts(trace, root, None)[0] == {}
 
 
+def test_what_the_trace_cannot_explain_is_reported(root):
+    _, others = scripts_of(
+        root, forked(1, 20), execd(20, "/run/made-at-boot"),
+        execd(21, "/bin/sh"), opened(21, "/run/also-made"))
+    assert others == {("root", "/run/made-at-boot"), ("root", "/run/also-made")}
+    assert not any(measure.DATA.fullmatch(p) for _, p in others)
+    assert measure.DATA.fullmatch("/etc/fstab")
+
+
+def test_only_real_measurements_are_published(tmp_path):
+    for key, value in (("accel", "tcg"), ("nonux_release", "local")):
+        (tmp_path / "r.json").write_text(json.dumps(results() | {key: value}))
+        run = subprocess.run([REPO / "image/measure/report.py", tmp_path / "r.json"],
+                             capture_output=True, text=True, check=False)
+        assert run.returncode == 1 and "only a run with KVM" in run.stderr
+
+
 def test_initramfs_hands_over_to_the_root(root, tmp_path):
     initramfs = tmp_path / "initramfs"
     initramfs.mkdir()
@@ -158,7 +176,7 @@ def results():
         "shell_lines_initramfs": 0, "shell_scripts": 2, "boot_s": spread, "kernel_s": spread,
         "memory_kib": {"min": 90000, "median": 100000, "max": 101000},
     }
-    return {"date": "2027-01-01", "accel": "kvm", "cpu": "CPU", "runs": 5, "idle_s": 30,
+    return {"date": "2027-01-01", "accel": "kvm", "cpu": "CPU", "runs": 5, "nonux_release": "packages-1", "idle_s": 30,
             "systems": {s: json.loads(json.dumps(system)) for s in report.NAMES}}
 
 
@@ -167,8 +185,10 @@ def test_changes():
     assert report.changes(old, new) == []
     new["systems"]["nonux"]["shell_lines"] = 47
     new["systems"]["chimera"]["shell_lines"] = 47
-    new["systems"]["nonux"]["boot_s"]["median"] = 3.9
-    assert report.changes(old, new) == ["Nonux: shell_lines from 46 to 47"]
+    new["systems"]["nonux"]["boot_s"]["median"] = 3.8
+    assert report.changes(old, new) == ["Nonux: lines of shell at boot from 46 to 47"]
+    new["systems"]["nonux"]["boot_s"]["median"] = 4.0
+    assert "Nonux: time to login from 3 s to 4 s" in report.changes(old, new)
     del new["systems"]["chimera"]
     assert "Chimera, default install: no longer measured" in report.changes(old, new)
 

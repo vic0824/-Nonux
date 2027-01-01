@@ -20,12 +20,20 @@ NAMES = {
 BEGIN, END = "<!-- measurements:begin -->", "<!-- measurements:end -->"
 # how far a number may move before it is worth a pull request. Chimera's
 # packages change every day, and nobody here decides that: only a large
-# change counts. Time depends on the runner's processor
+# change counts. Time depends on the runner's processor. Times and memory are
+# compared by their medians
 TOLERANCE = {
     "nonux": {"packages": 0, "shell_lines": 0, "disk_kib": 0.02, "memory_kib": 0.1, "boot_s": 0.3},
     "chimera": {
         "packages": 0.1, "shell_lines": 0.1, "disk_kib": 0.1, "memory_kib": 0.2, "boot_s": 0.3
     },
+}
+WORDS = {
+    "packages": ("packages", 1, ""),
+    "shell_lines": ("lines of shell at boot", 1, ""),
+    "disk_kib": ("disk space", 1024, " MiB"),
+    "memory_kib": ("idle memory", 1024, " MiB"),
+    "boot_s": ("time to login", 1, " s"),
 }
 
 
@@ -68,7 +76,9 @@ def table(results, rows):
 
 
 def conditions(results):
-    return (f"Measured on {results['date']} in QEMU with KVM (2 processors, 1 GiB of memory, "
+    how = "with KVM" if results["accel"] == "kvm" else "WITHOUT KVM: the times mean nothing"
+    return (f"Measured on {results['date']} ({results['nonux_release']}) "
+            f"in QEMU {how} (2 processors, 1 GiB of memory, "
             f"{results['cpu']}); median of {results['runs']} boots, lowest and highest in brackets.")
 
 
@@ -95,11 +105,9 @@ def changes(old, new):
             continue
         for key, tolerance in TOLERANCE["nonux" if system == "nonux" else "chimera"].items():
             x, y = middle(a[key]), middle(b[key])
-            # a sampled number may also be anywhere between its extremes
-            low = a[key]["min"] if isinstance(a[key], dict) else x
-            high = a[key]["max"] if isinstance(a[key], dict) else x
-            if abs(y - x) > tolerance * x and not low <= y <= high:
-                out.append(f"{name}: {key} from {x:g} to {y:g}")
+            if abs(y - x) > tolerance * x:
+                title, scale, unit = WORDS[key]
+                out.append(f"{name}: {title} from {x / scale:,.4g}{unit} to {y / scale:,.4g}{unit}")
     return out
 
 
@@ -116,8 +124,10 @@ def main():
     if a.print:
         print(both)
         return 0
-    if new["accel"] != "kvm" or set(new["systems"]) != set(NAMES):
-        raise SystemExit("ERROR: only a run with KVM and all the systems can be published")
+    if (new["accel"] != "kvm" or new["nonux_release"] == "local"
+            or set(new["systems"]) != set(NAMES)):
+        raise SystemExit("ERROR: only a run with KVM, published packages and all the systems "
+                         "can go into the documentation")
     stored = a.repo / "docs/measurements.json"
     if stored.exists() and a.if_changed:
         found = changes(json.loads(stored.read_text()), new)
