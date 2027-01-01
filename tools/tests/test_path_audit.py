@@ -68,6 +68,8 @@ def test_every_forbidden_path_is_found(path):
         (b"//usr//bin/x", "/usr/bin/x"),
         (b"../../usr/share/x", "/usr/share/x"),
         (b'openat(root, "usr/lib/x")', "usr/lib/x"),
+        (b"%s/lib64/x", "/lib64/x"),
+        (b"usr/%s", "usr/%s"),
         (b"/var/lock/LCK..%s", "/var/lock/LCK..%s"),
     ],
 )
@@ -90,7 +92,7 @@ def test_other_paths_pass(text):
 @pytest.mark.parametrize("bits", [32, 64])
 def test_elf_sections(bits):
     elf = _elf(b"\0/usr/lib/data\0", b"\0/usr/src/debug\0", bits)
-    found = {(c, p) for c, p, _ in pa.find("/bin/x", elf, PATTERN)}
+    found = {(c, p) for c, p, _ in pa.find("/bin/x", elf, PATTERN, FORBIDDEN)}
     assert found == {("functional", "/usr/lib/data"), ("debug", "/usr/src/debug")}
 
 
@@ -98,7 +100,7 @@ def test_static_library():
     member = _elf(b"\0/usr/lib/data\0", b"\0/usr/src/debug\0")
     header = b"x.o/".ljust(48) + str(len(member)).encode().ljust(10) + b"`\n"
     lib = b"!<arch>\n" + header + member
-    found = {(c, p) for c, p, _ in pa.find("/lib/x.a", lib, PATTERN)}
+    found = {(c, p) for c, p, _ in pa.find("/lib/x.a", lib, PATTERN, FORBIDDEN)}
     assert found == {("functional", "/usr/lib/data"), ("debug", "/usr/src/debug")}
 
 
@@ -111,10 +113,36 @@ def test_static_library():
         ("x.h", b"#define X /usr/bin/x", "functional"),
         ("x.h", b"/* a\n * /usr/bin/x\n */", "documentation"),
         ("x.h", b"// /usr/bin/x", "documentation"),
+        ("x.h", b'"file:///usr/bin/x"', "functional"),
+        ("x.h", b'"/etc/*" /usr/bin/x /* */', "functional"),
+        ("/include/c++/x", b'#define X "/usr/bin/x"', "functional"),
+        ("x", b'#include "/usr/bin/x"', "functional"),
     ],
 )
 def test_comments(name, text, kind):
-    assert [c for c, _, _ in pa.find(name, text, PATTERN)] == [kind]
+    assert [c for c, _, _ in pa.find(name, text, PATTERN, FORBIDDEN)] == [kind]
+
+
+def _pack7(text, shift):
+    bits = 0
+    for i, c in enumerate(text):
+        bits |= c << (7 * i + shift)
+    return bits.to_bytes((7 * len(text) + shift) // 8 + 8, "little")
+
+
+@pytest.mark.parametrize("shift", range(8))
+def test_bitcode(shift):
+    data = pa.BITCODE + _pack7(b"\1/usr/share/x\1/srv/x1\1/opt\1/sbin/y\1", shift)
+    found = {(c, p) for c, p, _ in pa.find("/lib/x.o", data, PATTERN, FORBIDDEN)}
+    assert found == {("functional", p) for p in ("/usr", "/srv", "/sbin")}
+
+
+def test_hostile_files_are_quick_or_errors():
+    for data in (b"/" * 200_000, b"/*" * 100_000):
+        list(pa.find("x.h", data, PATTERN, FORBIDDEN))
+    header = b"x.o/".ljust(48) + b"-60".ljust(10) + b"`\n"
+    with pytest.raises(pa.AuditError):
+        list(pa.find("x.a", b"!<arch>\n" + header, PATTERN, FORBIDDEN))
 
 
 @needs_zstd
@@ -126,6 +154,8 @@ def test_tree(tmp_path):
 
     write("bin/x", b"#!/sbin/x\n")
     write("share/man/man1/x.1", b"see /usr/bin/x")
+    write("share/doc/run", b"#!/usr/bin/run")
+    (tmp_path / "share/doc/run").chmod(0o755)
     write("share/x.gz", gzip.compress(b"/opt/x"))
     write("sbin/y", b"")
     write("share/usr/z", b"")
@@ -137,10 +167,11 @@ def test_tree(tmp_path):
         ("lib/c", "../share/usr"),
     ):
         (tmp_path / link).symlink_to(target)
-    found = {(c, f, p) for c, f, p, _ in pa.audit_tree(tmp_path, PATTERN)}
+    found = {(c, f, p) for c, f, p, _ in pa.audit_tree(tmp_path, PATTERN, FORBIDDEN)}
     assert found == {
         ("functional", "/bin/x", "/sbin/x"),
         ("documentation", "/share/man/man1/x.1", "/usr/bin/x"),
+        ("functional", "/share/doc/run", "/usr/bin/run"),
         ("functional", "/share/x.gz", "/opt/x"),
         ("functional", "/sbin", "/sbin"),
         ("functional", "/sbin/y", "/sbin/y"),
@@ -174,7 +205,7 @@ def test_truncated_file_is_an_error(tmp_path):
     data = (tmp_path / "x.zst").read_bytes()
     (tmp_path / "x.zst").write_bytes(data[:-5])
     with pytest.raises(pa.AuditError):
-        pa.audit_tree(tmp_path, PATTERN)
+        pa.audit_tree(tmp_path, PATTERN, FORBIDDEN)
 
 
 ALLOW = """[[allow]]
@@ -214,6 +245,18 @@ def test_whole_run(tmp_path):
         assert r.returncode == 1 and "p: /bin/x1 has /usr/bin/x" in r.stdout
     r = run(ALLOW.replace('"/usr/bin/x"', '"/usr/bin/x", "/usr/bin/y"'))
     assert r.returncode == 0 and "remove it from the exceptions?: p /usr/bin/y" in r.stdout
+    # the scripts that apk runs
+    (tmp_path / "trigger").write_text("#!/bin/sh\n# /usr/x\n/usr/bin/y\n")
+    subprocess.run(
+        ["apk", "mkpkg", "-I", "name:s", "-I", "version:1-r0"]
+        + ["-s", f"trigger:{tmp_path / 'trigger'}", "-t", "/etc"]
+        + ["-o", tmp_path / "s-1-r0.apk"],
+        check=True,
+    )
+    r = run(ALLOW)
+    assert r.returncode == 1 and "s: (trigger script) has /usr/bin/y" in r.stdout
+    assert "/usr/x" not in r.stdout
+    (tmp_path / "s-1-r0.apk").unlink()
     # a package that cannot be read does not pass
     (tmp_path / "broken-1-r0.apk").write_text("x")
     assert run(ALLOW).returncode == 1
@@ -248,6 +291,7 @@ def test_shebang_hook(tmp_path, prefix):
         "#! /usr/local/bin/x": "#! /bin/x",
         "#!/usr/sbin/x": "#!/bin/x",
         "#!/sbin/x": "#!/bin/x",
+        "#!//usr//bin//x": "#!/bin/x",
         "#!/bin/sh": "#!/bin/sh",
         "#!/usr/lib/x/y": "#!/usr/lib/x/y",
         "# /usr/bin/x": "# /usr/bin/x",

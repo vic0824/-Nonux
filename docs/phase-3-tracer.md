@@ -64,9 +64,9 @@ it as lost.
 ## The allow-list
 
 `image/trace/allow.toml`: program, exact path, reason. An entry that no boot
-of the run needed is reported, to be removed. "Fix what runs" (decided for
-point 4) means that this list shrinks to nothing or nearly so; what the first
-run found is there for now:
+of the run needed is reported, to be removed. The list is empty since point 4:
+what the first run found was fixed ([`phase-3-audit.md`](phase-3-audit.md)).
+It was:
 
 | Program | Path | Cause |
 |---------|------|-------|
@@ -78,7 +78,7 @@ run found is there for now:
 | `whereis` | `/usr/src/*` | built-in list of source directories |
 
 Apart from the kernel's `/sbin/init`, a boot to the login prompt and the
-power off look up no forbidden path at all.
+power off looked up no forbidden path at all, already then.
 
 ## Adversarial review (D-26)
 

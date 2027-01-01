@@ -89,8 +89,26 @@ reason = "systemd code shared by all its programs, that udev does not call (D-35
 [[allow]]
 package = "udev-devel-static"
 files = ["/lib/libudev.a"]
-paths = ["/srv"]
+paths = ["/sbin", "/srv", "/usr", "/var/tmp"]
 reason = "systemd code shared by all its programs, that libudev does not call (D-35)"
+
+[[allow]]
+package = "util-linux-blkid-devel-static"
+files = ["/lib/libblkid.a"]
+paths = ["/sbin", "/usr"]
+reason = "the same as libblkid.so, below; in bitcode only the directory is known"
+
+[[allow]]
+package = "util-linux-fdisk-devel-static"
+files = ["/lib/libfdisk.a"]
+paths = ["/usr"]
+reason = "the same as libfdisk.so, above; in bitcode only the directory is known"
+
+[[allow]]
+package = "util-linux-mount-devel-static"
+files = ["/lib/libmount.a"]
+paths = ["/sbin"]
+reason = "the same as libmount.so, above; in bitcode only the directory is known"
 
 [[allow]]
 package = "util-linux-blkid-libs"
@@ -138,12 +156,6 @@ package = "linux-nonux"
 files = ["/lib/modules/*/kernel/drivers/staging/media/av7110/dvb-ttpci.ko"]
 paths = ["/usr/lib/hotplug/firmware"]
 reason = "message of a driver that did not find its firmware"
-
-[[allow]]
-package = "util-linux"
-files = ["/bin/lsfd"]
-paths = ["/var/run/netns"]
-reason = "names of the network namespaces made by iproute2, which Nonux does not package yet"
 
 # --- completions of the shells, which work without ---
 

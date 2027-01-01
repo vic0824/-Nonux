@@ -3,8 +3,8 @@
 
 Reads .apk files and sorts every path forbidden by docs/hier.toml that it
 finds in them into
-  - documentation: manual pages, /share/doc, translations, licenses, and
-    comments in text files;
+  - documentation: manual pages, /share/doc, translations, licenses (but no
+    executable file there), and comments in text files;
   - debug: parts of an ELF file that are not loaded into memory;
   - functional: everything else, which a program could use.
 Fails on a functional path that is not in exceptions.toml with a reason, and
@@ -20,6 +20,7 @@ import collections
 import concurrent.futures
 import fnmatch
 import gzip
+import json
 import lzma
 import os
 import pathlib
@@ -29,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -38,6 +40,7 @@ ZSTD = b"\x28\xb5\x2f\xfd"
 STRING = re.compile(rb"[\x20-\x7e\t]{4,}")
 # forbidden at the top, and usual names further down
 COMMON = {"lib64", "lib32", "media", "opt", "srv"}
+BITCODE = b"BC\xc0\xde"
 # what ends a path inside a longer text
 TAIL = rb"[^\x00-\x20\"'`<>,;:()\[\]{}|\\=*?$&#]*"
 
@@ -65,12 +68,13 @@ def path_pattern(forbidden):
     def alt(words):
         return b"(?:" + b"|".join(re.escape(w.encode()) for w in words) + b")"
 
+    # (?<!/) before /+: one try for a run of slashes, not one for each
     end = rb"(?![\w.+-])" + TAIL
-    start = rb"(?:(?<![\w.+/-])|(?<=-[LI]))/+"
+    start = rb"(?:(?<![\w.+/-])|(?<=-[LI])|(?<=%s))/+"
     return re.compile(
-        rb"/+" + alt(n for n in names if n not in COMMON) + end
+        rb"(?<!/)/+" + alt(n for n in names if n not in COMMON) + end
         + rb"|" + start + alt(common) + end
-        + rb"|(?<![\w./+-])" + alt(n for n in names if n not in COMMON) + rb"/(?=\w)" + TAIL
+        + rb"|(?<![\w./+-])" + alt(n for n in names if n not in COMMON) + rb"/(?=[\w%$])" + TAIL
     )
 
 
@@ -128,6 +132,8 @@ def ar_members(data):
             size = int(data[pos + 48 : pos + 58])
         except ValueError:
             raise AuditError("broken static library") from None
+        if size < 0:
+            raise AuditError("broken static library")
         yield pos + 60, size
         pos += 60 + size + size % 2
 
@@ -145,14 +151,70 @@ def kernel_payload(data):
     return subprocess.run(["zstd", "-dcq"], input=part, check=True, capture_output=True).stdout
 
 
-def in_comment(name, line, pos, c_comments):
+def unpack7(data):
+    """The seven texts that data may hold as 7-bit characters, one for each
+    bit that the first one may start at."""
+    bits = int.from_bytes(data, "little")
+    for shift in range(7):
+        raw = (bits >> shift).to_bytes(len(data), "little")
+        raw = raw[: len(raw) // 7 * 7]
+        n = len(raw) // 7
+        # each group of 7 bytes, which is 8 characters, in 8 bytes; then all
+        # the groups at once: 56 bits to 2 x 28, to 4 x 14, to 8 x 7
+        wide = bytearray(n * 8)
+        for i in range(7):
+            wide[i::8] = raw[i::7]
+        x = int.from_bytes(wide, "little")
+        for width, gap in ((28, 4), (14, 2), (7, 1)):
+            lane = (1 << width) - 1
+            unit = b"".join(
+                lane.to_bytes(8 * (width + gap) // 32, "little").ljust(
+                    (width + gap) // 4, b"\0"
+                )
+                for _ in range(64 // (2 * (width + gap)))
+            )
+            low = int.from_bytes(unit * n, "little")
+            x = (x & low) | ((x & (low << width)) << gap)
+        yield x.to_bytes(n * 8, "little")
+
+
+def bitcode_roots(data, pattern, forbidden):
+    """The forbidden directories named in LLVM bitcode (the members of a
+    static library built with LTO), which packs its strings in 7 bits. What
+    follows a string there looks like more of it, so the whole path cannot be
+    told: only the directory. Four letters can appear by chance (/srv): they
+    count with something after them."""
+    out = set()
+    for text in unpack7(data):
+        for m in pattern.finditer(text):
+            path = clean(m[0])
+            root = next((f for f in forbidden if inside(path, f)), None)
+            if root and (len(root) > 4 or re.match(r"/\w{3}/\w{2}", path)):
+                out.add(root)
+    return sorted(out)
+
+
+def inside(path, root):
+    return path == root or path.startswith(root + "/")
+
+
+# strings first, so that "file:///usr" and "/etc/*" start no comment
+C_TOKEN = re.compile(
+    rb"\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|(/\*.*?(?:\*/|\Z)|//[^\n]*)", re.DOTALL
+)
+C_LINE = re.compile(rb"\s*#\s*(?:define|include|if|ifdef|ifndef|elif|pragma|error|warning)\b")
+
+
+def in_comment(line, pos, c_comments):
     """Whether position pos of a text line is in a comment."""
     if c_comments is not None:
         return any(a <= pos < b for a, b in c_comments)
-    return line.lstrip().startswith(b"#") and not line.startswith(b"#!")
+    return line.lstrip().startswith(b"#") and not (
+        line.startswith(b"#!") or C_LINE.match(line)
+    )
 
 
-def find(name, data, pattern):
+def find(name, data, pattern, forbidden):
     """Yields (category, path, line) for the contents of one file."""
     if data.startswith(b"\x7fELF"):
         off = unloaded(data)
@@ -162,22 +224,23 @@ def find(name, data, pattern):
                 yield "debug" if debug else "functional", clean(m[0]), s[0]
     elif data.startswith(b"!<arch>\n"):
         for start, size in ar_members(data):
-            yield from find(name, data[start : start + size], pattern)
-    elif b"\0" in data:
+            yield from find(name, data[start : start + size], pattern, forbidden)
+    elif b"\0" in data or data.startswith(BITCODE):
         for s in STRING.finditer(data):
             for m in pattern.finditer(s[0]):
                 yield "functional", clean(m[0]), s[0]
+        if data.startswith(BITCODE):
+            for root in bitcode_roots(data, pattern, forbidden):
+                yield "functional", root, b"in LLVM bitcode"
     else:
         comments = None
-        if name.endswith((".h", ".c", ".hpp")):
-            comments = [
-                m.span() for m in re.finditer(rb"/\*.*?\*/|//[^\n]*", data, re.DOTALL)
-            ]
+        if name.startswith("/include/") or name.endswith((".h", ".c", ".hpp", ".hh")):
+            comments = [m.span(1) for m in C_TOKEN.finditer(data) if m[1]]
         start = 0
         for line in data.split(b"\n"):
             for m in pattern.finditer(line):
                 pos = start + m.start()
-                doc = in_comment(name, line, pos, comments)
+                doc = in_comment(line, pos, comments)
                 yield "documentation" if doc else "functional", clean(m[0]), line
             start += len(line) + 1
 
@@ -190,7 +253,7 @@ def decompress(data):
     return data
 
 
-def audit_tree(top, pattern):
+def audit_tree(top, pattern, forbidden):
     """[(category, file, path, text)] of an extracted package."""
     top = pathlib.Path(top)
     # all at once: a kernel has thousands of modules. One that cannot be
@@ -229,11 +292,17 @@ def audit_tree(top, pattern):
                 raise AuditError(f"{name}: cannot be decompressed")
             try:
                 data = kernel_payload(data) or decompress(data)
-            except (OSError, EOFError, lzma.LZMAError, subprocess.SubprocessError) as e:
+            except (
+                OSError,
+                EOFError,
+                zlib.error,
+                lzma.LZMAError,
+                subprocess.SubprocessError,
+            ) as e:
                 raise AuditError(f"{name}: {e}") from None
-            doc = rel.startswith(DOCS)
+            doc = rel.startswith(DOCS) and not p.stat().st_mode & 0o111
             seen = set()
-            for cat, path, text in find(name, data, pattern):
+            for cat, path, text in find(name, data, pattern, forbidden):
                 if doc:
                     cat = "documentation"
                 if (cat, path) not in seen:
@@ -250,6 +319,22 @@ def package_name(apk):
     return m[1]
 
 
+def audit_scripts(apk, pattern):
+    """The scripts that apk runs, which are not among the files."""
+    r = subprocess.run(
+        ["apk", "adbdump", "--format", "json", apk], check=False, capture_output=True
+    )
+    if r.returncode:
+        raise AuditError("apk cannot read its scripts")
+    out = []
+    for kind, text in json.loads(r.stdout).get("scripts", {}).items():
+        for line in text.encode().split(b"\n"):
+            for m in pattern.finditer(line):
+                cat = "documentation" if in_comment(line, 0, None) else "functional"
+                out.append((cat, f"({kind} script)", clean(m[0]), line.decode()[:160]))
+    return out
+
+
 def audit_package(job):
     """(package, findings, error)"""
     apk, forbidden = job
@@ -264,9 +349,12 @@ def audit_package(job):
             )
             if r.returncode:
                 raise AuditError(f"apk cannot extract it: {r.stderr.strip()}")
-            return name, audit_tree(tmp, path_pattern(forbidden)), None
-    except (AuditError, OSError, struct.error) as e:
-        return os.path.basename(apk), [], str(e)
+            pattern = path_pattern(forbidden)
+            found = audit_tree(tmp, pattern, forbidden) + audit_scripts(apk, pattern)
+            return name, found, None
+    except Exception as e:  # noqa: BLE001
+        # an error of this package, whatever it is: the others go on
+        return os.path.basename(apk), [], f"{type(e).__name__}: {e}"
 
 
 def judge(findings, exceptions):
