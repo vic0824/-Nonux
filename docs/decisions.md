@@ -1066,6 +1066,11 @@ forbidden-path tracer.
 from `main` as signed packages in a GitHub Release (point 2), and the
 tracer uses the kernel's syscall tracepoints through tracefs (point 3).
 
+**Update (1 January 2027):** the tracer is in `boot-qemu.sh --check`
+(`phase-3-tracer.md`). It uses the kernel's tracing through tracefs, but with
+kprobes on the directory lookup instead of the syscall tracepoints: those
+miss relative paths and symlinks.
+
 ### D-24 — Read-only root with one writable mount
 
 **Status:** rejected (Vittorio, 4 December 2026).

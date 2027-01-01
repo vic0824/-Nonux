@@ -51,6 +51,9 @@ updated together: `tools/tests/test_hier.py` checks this.
   initramfs to a login prompt, with `/home`, swap, and RAID 1
   (`docs/phase-2-boot.md`, `docs/phase-2-services.md`,
   `docs/phase-2-packages.md`).
+- `image/trace/` — the forbidden-path tracer of `boot-qemu.sh --check`: it
+  fails on any lookup of `/usr` and the like not in `allow.toml`
+  (`docs/phase-3-tracer.md`).
 - `.github/workflows/ci.yml` — CI: lint, tests, man page, inventory.
 - `.github/workflows/boot.yml` — builds the packages of the image (kernel
   cached) and runs `check-root.sh` and `boot-qemu.sh --check` on
@@ -94,7 +97,7 @@ without a new entry in `docs/decisions.md`.
 
 ```
 python3 -m pytest -q tools                 # tests
-ruff check tools                           # lint
+ruff check tools image                     # lint
 mandoc -Tlint -Wwarning docs/man/hier.7    # man page
 tools/usr-inventory/usr_inventory.py cports \
     --packages tools/usr-inventory/minimal.txt   # inventory of /usr

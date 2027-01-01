@@ -140,6 +140,10 @@ Chimera's x86_64 configuration, which `nonux.config` extends, already has
 `FTRACE_SYSCALLS` and `KPROBE_EVENTS`; whether `linux-nonux` needs a change
 is checked when the tracer is built.
 
+**Result:** [`phase-3-tracer.md`](phase-3-tracer.md); no kernel change was
+needed. The probes are on the kernel's directory lookup instead of the system
+calls, which also covers relative paths and symlinks.
+
 ### Point 4 — Path audit and fixes
 
 **Proposal:** `tools/path-audit/` reads built `.apk` files (ELF strings,
