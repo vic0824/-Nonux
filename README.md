@@ -72,6 +72,15 @@ simplicity and clarity over compatibility.
 ## The numbers
 
 <!-- measurements:begin -->
+| | Nonux | Chimera, minimal | Chimera, default install |
+|---|---:|---:|---:|
+| Packages installed | 50 | 191 | 504 |
+| Disk space | 238 MiB | 381 MiB | 1,414 MiB |
+| Time from kernel to login | 2.7 s (2.7–2.8) | 3.5 s (3.5–3.5) | 3.6 s (3.5–3.6) |
+| Memory in use when idle | 226 MiB (224–229) | 246 MiB (236–264) | 272 MiB (260–274) |
+| Lines of shell run at boot | 28 | 2,822 | 2,816 |
+
+Measured on 2027-01-01 (packages-20270101-128.1) in QEMU with KVM (2 processors, 1 GiB of memory, AMD EPYC 7763 64-Core Processor); median of 5 boots, lowest and highest in brackets.
 <!-- measurements:end -->
 
 The systems do not do the same things: Nonux has no networking, SSH or logs

@@ -7,6 +7,28 @@ it in QEMU and measures it, and `image/measure/report.py` writes the tables
 below and the one in the README from `docs/measurements.json`.
 
 <!-- measurements:begin -->
+Measured on 2027-01-01 (packages-20270101-128.1) in QEMU with KVM (2 processors, 1 GiB of memory, AMD EPYC 7763 64-Core Processor); median of 5 boots, lowest and highest in brackets.
+
+| | Nonux | Chimera, minimal | Chimera, default install |
+|---|---:|---:|---:|
+| Packages installed | 50 | 191 | 504 |
+| Disk space | 238 MiB | 381 MiB | 1,414 MiB |
+| Time from kernel to login | 2.7 s (2.7–2.8) | 3.5 s (3.5–3.5) | 3.6 s (3.5–3.6) |
+| Memory in use when idle | 226 MiB (224–229) | 246 MiB (236–264) | 272 MiB (260–274) |
+| Lines of shell run at boot | 28 | 2,822 | 2,816 |
+
+In more detail:
+
+| | Nonux | Chimera, minimal | Chimera, default install |
+|---|---:|---:|---:|
+| Kernel and its modules | 187 MiB | 208 MiB | 208 MiB |
+| Initramfs | none | 50 MiB | 61 MiB |
+| Firmware | none | none | 590 MiB |
+| Everything else on disk | 51 MiB | 123 MiB | 554 MiB |
+| Kernel, until it starts the first program | 0.8 s (0.8–0.8) | 0.6 s (0.6–0.6) | 0.6 s (0.6–0.6) |
+| Shell files read at boot | 2 | 63 | 61 |
+| Lines of shell in the initramfs | 0 | 1,204 | 1,204 |
+| Kernel version | 6.18.68-1-nonux | 6.18.68-0-generic | 6.18.68-0-generic |
 <!-- measurements:end -->
 
 ## What is compared
