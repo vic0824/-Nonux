@@ -1134,6 +1134,11 @@ with its initramfs: `phase-3-plan.md` point 5). The D-23 CI run measures the ima
 and updates the table in the README, with a plain Chimera image measured the
 same way for comparison.
 
+**Result** (1 January 2027): `image/measure.sh`, run by
+`.github/workflows/measure.yml`; numbers and method in
+[`measurements.md`](measurements.md). A change of the numbers arrives as a
+pull request, not as a commit on `main`.
+
 ### D-26 — Adversarial review of risky patches
 
 **Status:** taken, from now on (Vittorio, 4 December 2026).

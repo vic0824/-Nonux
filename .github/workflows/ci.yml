@@ -22,7 +22,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mandoc
+          sudo apt-get install -y -qq mandoc cpio zstd
           pip install -q pytest ruff
           # apk, for tools/tests/test_publish.py
           .github/ci/setup-boot.sh
@@ -37,7 +37,7 @@ jobs:
         run: mandoc -Tlint -Wwarning docs/man/hier.7
 
       - name: Shell scripts
-        run: for f in image/*.sh image/trace/*.sh .github/ci/*.sh; do sh -n "$f"; done
+        run: for f in image/*.sh image/trace/*.sh image/measure/*.sh .github/ci/*.sh; do sh -n "$f"; done
 
       - name: Inventory of /usr in cports
         run: |
